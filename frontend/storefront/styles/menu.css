@@ -1,0 +1,760 @@
+/*
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/*
+ * The menu's full stylesheet: everything the critical style leaves out. It is linked where it holds back no paint,
+ * and it changes nothing of the bar's box, so the page moves nothing when it arrives.
+ *
+ * - A closed panel takes no part in layout (the critical style); an open one lies over the page from the bar, and
+ *   in a drawer it is a screen of its own (`data-mm-mobile="drill"`) or unfolds in place (`accordion`).
+ * - Before the script has started, and always where none starts, an item that is hovered or holds the focus shows
+ *   its submenu; once the script has started (`data-mm-ready`), `data-mm-open` decides.
+ * - Animation (`data-mm-anim`: `fade`, `shift`, `none`) moves only opacity and transform, and none plays for a
+ *   visitor who asks for less motion.
+ *
+ * The custom properties are defaults a theme overrides on `.mm` (they carry no weight: `:where`). The tool that
+ * writes the style sheets turns each `@media (--mm-bar)` and `@media (--mm-drawer)` block into one media query per
+ * breakpoint, and `.mm--bar` into the class of a menu whose bar starts there.
+ */
+:where(.mm) {
+    --mm-soft: #6d6d6d;
+    --mm-line: #d1d1d1;
+    --mm-panel-bg: #fff;
+    --mm-shadow: 0 22px 30px -22px rgba(0, 0, 0, .35);
+    --mm-scrim: rgba(0, 0, 0, .16);
+    --mm-z: 100;
+    --mm-focus: currentColor;
+    --mm-heading-font: inherit;
+    --mm-drawer-panel-bg: rgba(0, 0, 0, .03);
+    --mm-wait: rgba(0, 0, 0, .07);
+    --mm-wait-height: 180px;
+}
+
+/* Links, controls, the focus */
+
+.mm a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.mm button {
+    border-radius: 0;
+    box-shadow: none;
+    letter-spacing: inherit;
+    text-transform: inherit;
+}
+
+.mm :is(a, button, [tabindex]):focus-visible {
+    outline: 2px solid var(--mm-focus);
+    outline-offset: 2px;
+}
+
+.mm__item--hl {
+    --mm-item-ink: var(--mm-hl);
+}
+
+.mm__panel a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+.mm__toggle::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: translateY(-2px) rotate(45deg);
+}
+
+.mm__toggle[aria-expanded="true"]::before {
+    transform: translateY(1px) rotate(225deg);
+}
+
+.mm__burger::before {
+    content: "";
+    width: 22px;
+    height: 2px;
+    background: currentColor;
+    box-shadow: 0 -7px 0 currentColor, 0 7px 0 currentColor;
+}
+
+/* Which submenu is shown */
+
+.mm__panel {
+    --mm-shown: block;
+}
+
+.mm[data-mm-ready] .mm__item[data-mm-open] > .mm__panel {
+    display: var(--mm-shown);
+}
+
+/* The panel's content, wide or in a drawer */
+
+.mm__block {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.mm__title {
+    margin: 0 0 12px;
+    color: var(--mm-soft);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.mm__links .mm__link {
+    display: block;
+    padding: 5px 0;
+    font-size: 15px;
+    line-height: 1.3;
+}
+
+.mm__count {
+    margin-left: 6px;
+    color: var(--mm-soft);
+    font-size: 12px;
+    font-weight: 400;
+}
+
+.mm__swatch {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-right: 8px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .14);
+    vertical-align: -1px;
+}
+
+img.mm__swatch {
+    width: 16px;
+    height: 16px;
+    object-fit: cover;
+}
+
+.mm__tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.mm__tiles .mm__link {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    font-size: 13.5px;
+    line-height: 1.25;
+}
+
+.mm__tiles img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    object-fit: cover;
+    background: var(--mm-wait);
+}
+
+.mm__more {
+    align-self: flex-start;
+    display: inline-flex;
+    gap: 8px;
+    margin-top: 16px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid currentColor;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .03em;
+}
+
+.mm__more .mm__count {
+    margin-left: 0;
+}
+
+.mm__panel .mm__more:hover {
+    text-decoration: none;
+}
+
+.mm__products {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 20px;
+}
+
+.mm__card {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.mm__card img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    background: var(--mm-wait);
+}
+
+.mm__name {
+    font-size: 13.5px;
+    line-height: 1.3;
+}
+
+.mm__price {
+    margin-top: 2px;
+    color: var(--mm-soft);
+    font-size: 13.5px;
+}
+
+.mm__banner {
+    position: relative;
+    isolation: isolate;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 8px;
+    min-height: 300px;
+    box-sizing: border-box;
+    padding: 22px 22px 24px;
+    overflow: hidden;
+    background: #2b2b2b;
+    color: #fff;
+}
+
+.mm__banner > img {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.mm__banner::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent 65%);
+}
+
+.mm__banner--light {
+    background: #efedea;
+    color: var(--mm-ink);
+}
+
+.mm__banner--light::after {
+    background: linear-gradient(to top, rgba(255, 255, 255, .75), transparent 65%);
+}
+
+.mm__kicker {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+}
+
+.mm__heading {
+    font-family: var(--mm-heading-font);
+    font-size: 28px;
+    font-weight: 500;
+    line-height: 1.08;
+}
+
+.mm__cta {
+    margin-top: 4px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid currentColor;
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: .04em;
+}
+
+.mm__panel .mm__banner:hover {
+    text-decoration: none;
+}
+
+.mm__cms {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px 18px;
+    border: 1px solid var(--mm-line);
+    font-size: 13.5px;
+}
+
+/* While the submenus are on their way: a quiet placeholder of a fixed height, so their arrival moves nothing outside
+   the panel */
+
+.mm__panel[data-mm-empty]::before {
+    content: "";
+    display: block;
+    height: var(--mm-wait-height);
+    background:
+        linear-gradient(var(--mm-wait), var(--mm-wait)) 0 0 / 30% 12px no-repeat,
+        linear-gradient(var(--mm-wait), var(--mm-wait)) 0 36px / 60% 12px no-repeat,
+        linear-gradient(var(--mm-wait), var(--mm-wait)) 0 72px / 45% 12px no-repeat,
+        linear-gradient(var(--mm-wait), var(--mm-wait)) 0 108px / 55% 12px no-repeat;
+}
+
+/* A bar, from the breakpoint the bar starts at */
+
+@media (--mm-bar) {
+    .mm--bar:not([data-mm-ready]) .mm__item:is(:hover, :focus-within) > .mm__panel {
+        display: var(--mm-shown);
+    }
+
+    .mm--bar > .mm__bar > .mm__item[data-mm-open] > .mm__link,
+    .mm--bar:not([data-mm-ready]) > .mm__bar > .mm__item:is(:hover, :focus-within) > .mm__link {
+        box-shadow: inset 0 -2px 0 currentColor;
+    }
+
+    .mm--bar[data-mm-ready]:has(> .mm__bar > .mm__item[data-mm-open] > :is(.mm__panel--mega, .mm__panel--tabs))::after {
+        content: "";
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        z-index: calc(var(--mm-z) - 1);
+        height: 100vh;
+        background: var(--mm-scrim);
+        pointer-events: none;
+    }
+
+    .mm--bar .mm__panel {
+        z-index: var(--mm-z);
+        box-sizing: border-box;
+        background: var(--mm-panel-bg);
+        color: var(--mm-ink);
+        text-align: left;
+    }
+
+    .mm--bar .mm__item:has(> .mm__panel--drop) {
+        position: relative;
+    }
+
+    .mm--bar .mm__panel--drop {
+        position: absolute;
+        top: 100%;
+        left: -20px;
+        min-width: 230px;
+        padding: 10px 0 12px;
+        border: 1px solid var(--mm-line);
+        border-top: 0;
+        box-shadow: var(--mm-shadow);
+    }
+
+    .mm--bar .mm__panel--drop .mm__panel--drop {
+        top: -11px;
+        left: 100%;
+        border-top: 1px solid var(--mm-line);
+    }
+
+    .mm--bar .mm__panel--drop .mm__item {
+        display: flex;
+        align-items: center;
+    }
+
+    .mm--bar .mm__panel--drop .mm__item > .mm__link {
+        flex: 1;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 24px;
+        color: var(--mm-item-ink, var(--mm-ink));
+        font-size: 14.5px;
+        line-height: 1.3;
+        white-space: nowrap;
+        text-align: left;
+    }
+
+    .mm--bar .mm__panel--drop .mm__item > .mm__toggle {
+        flex: none;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        margin-right: 8px;
+    }
+
+    .mm--bar .mm__panel--drop .mm__toggle::before,
+    .mm--bar .mm__panel--drop .mm__toggle[aria-expanded="true"]::before {
+        transform: rotate(-45deg);
+    }
+
+    .mm--bar :is(.mm__panel--mega, .mm__panel--tabs) {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        padding: 38px max(var(--mm-gutter), (100% - var(--mm-max-width)) / 2 + var(--mm-gutter)) 42px;
+        border-bottom: 1px solid var(--mm-line);
+        box-shadow: var(--mm-shadow);
+    }
+
+    .mm--bar .mm__panel--full {
+        padding-right: var(--mm-gutter);
+        padding-left: var(--mm-gutter);
+    }
+
+    .mm--bar .mm__head {
+        display: none;
+    }
+
+    .mm--bar[data-mm-trigger="click"] .mm__head {
+        display: block;
+        margin-bottom: 18px;
+    }
+
+    .mm--bar[data-mm-trigger="click"] .mm__panel--drop > .mm__head {
+        margin: 0;
+        padding: 6px 24px 8px;
+    }
+
+    .mm--bar .mm__back {
+        display: none;
+    }
+
+    .mm--bar .mm__all {
+        display: inline-flex;
+        padding-bottom: 2px;
+        border-bottom: 1px solid currentColor;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: .03em;
+    }
+
+    .mm--bar .mm__cols {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 34px 32px;
+    }
+
+    .mm--bar .mm__col {
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+        min-width: 0;
+    }
+
+    .mm--bar .mm__panel--tabs {
+        --mm-shown: grid;
+        grid-template-columns: 236px minmax(0, 1fr);
+        align-items: start;
+        column-gap: 44px;
+    }
+
+    .mm--bar .mm__panel--tabs > .mm__head {
+        grid-column: 1 / -1;
+    }
+
+    .mm--bar .mm__tabs {
+        grid-column: 1;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .mm--bar .mm__tabpanel {
+        grid-column: 2;
+    }
+
+    .mm--bar .mm__tab {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px 12px 0;
+        border-bottom: 1px solid var(--mm-line);
+        font-size: 15px;
+        cursor: pointer;
+    }
+
+    .mm--bar .mm__tab[aria-selected="true"] {
+        padding-left: 14px;
+        background: rgba(0, 0, 0, .04);
+        font-weight: 600;
+    }
+
+    .mm--bar .mm__tab:hover {
+        text-decoration: none;
+    }
+
+    .mm--bar .mm__panel--drop[data-mm-empty]::before {
+        height: 96px;
+        margin: 4px 24px;
+    }
+}
+
+/* A list in a drawer, below the breakpoint the bar starts at */
+
+@media (--mm-drawer) {
+    .mm--bar .mm__item {
+        color: var(--mm-item-ink, var(--mm-ink));
+    }
+
+    .mm--bar .mm__item > .mm__link {
+        color: inherit;
+        line-height: 1.3;
+        text-align: left;
+        text-decoration: none;
+    }
+
+    .mm--bar > .mm__bar > .mm__item,
+    .mm--bar .mm__list > .mm__item {
+        border-bottom: 1px solid var(--mm-line);
+    }
+
+    .mm--bar .mm__list > .mm__item:last-child {
+        border-bottom: 0;
+    }
+
+    .mm--bar[data-mm-drawer="open"]:has(> .mm__burger) > .mm__bar {
+        position: fixed;
+        inset: var(--mm-drawer-top, 0) 0 0 0;
+        z-index: var(--mm-z);
+        overflow: auto;
+        padding-top: 52px;
+        background: var(--mm-panel-bg);
+    }
+
+    .mm--bar[data-mm-drawer="open"] > .mm__burger {
+        position: relative;
+        z-index: calc(var(--mm-z) + 1);
+    }
+
+    .mm--bar .mm__item > .mm__toggle::before {
+        transform: rotate(-45deg);
+    }
+
+    .mm--bar .mm__link--toggle::after {
+        content: "";
+        width: 7px;
+        height: 7px;
+        margin: 0 4px 0 auto;
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(-45deg);
+    }
+
+    .mm--bar .mm__panel {
+        padding: 4px 0 12px;
+        background: var(--mm-drawer-panel-bg);
+        color: var(--mm-ink);
+    }
+
+    .mm--bar .mm__back {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: var(--mm-row-height);
+        padding: 0 var(--mm-gutter);
+        font-weight: 600;
+        text-align: left;
+    }
+
+    .mm--bar .mm__back::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border: solid currentColor;
+        border-width: 0 0 1.5px 1.5px;
+        transform: rotate(45deg);
+    }
+
+    .mm--bar .mm__all {
+        display: flex;
+        align-items: center;
+        min-height: var(--mm-row-height);
+        padding: 0 var(--mm-gutter);
+        border-bottom: 1px solid var(--mm-line);
+        font-size: 16px;
+        font-weight: 600;
+    }
+
+    .mm--bar[data-mm-mobile="drill"] :is(.mm__bar, .mm__list):has(> .mm__item[data-mm-open]) > .mm__item:not([data-mm-open]) {
+        display: none;
+    }
+
+    .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-open] {
+        border-bottom: 0;
+    }
+
+    .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-open] > :is(.mm__link, .mm__toggle) {
+        display: none;
+    }
+
+    .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-open] > .mm__panel {
+        padding-top: 0;
+        background: none;
+    }
+
+    .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-open]:not([data-mm-screen]) > .mm__panel > .mm__head {
+        display: none;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__back {
+        display: none;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"]:not([data-mm-trigger="click"]) .mm__head {
+        display: none;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__item > .mm__toggle::before,
+    .mm--bar[data-mm-mobile="accordion"] .mm__item > .mm__toggle[aria-expanded="true"]::before {
+        width: 12px;
+        height: 1.5px;
+        border: 0;
+        background: currentColor;
+        box-shadow: none;
+        transform: none;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__item > .mm__toggle[aria-expanded="false"]::after {
+        content: "";
+        position: absolute;
+        width: 1.5px;
+        height: 12px;
+        background: currentColor;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__item > .mm__toggle {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mm--bar .mm__item > .mm__toggle {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__list .mm__item > .mm__link {
+        padding-left: calc(var(--mm-gutter) + 12px);
+        font-size: 15px;
+    }
+
+    .mm--bar .mm__cols,
+    .mm--bar .mm__col {
+        display: block;
+    }
+
+    .mm--bar .mm__block {
+        padding: 14px var(--mm-gutter) 6px;
+    }
+
+    .mm--bar .mm__links .mm__link {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 0;
+        font-size: 15.5px;
+    }
+
+    .mm--bar .mm__links .mm__count {
+        margin-left: auto;
+    }
+
+    .mm--bar .mm__products {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+
+    .mm--bar .mm__banner {
+        min-height: 170px;
+        padding: 18px;
+    }
+
+    .mm--bar .mm__heading {
+        font-size: 24px;
+    }
+
+    .mm--bar .mm__tabpanel {
+        display: none;
+    }
+
+    .mm--bar .mm__tab {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 46px;
+        padding: 0 var(--mm-gutter);
+        font-size: 15.5px;
+    }
+
+    .mm--bar .mm__tab .mm__count {
+        margin-left: auto;
+    }
+
+    .mm--bar .mm__panel[data-mm-empty]::before {
+        --mm-wait-height: 140px;
+        margin: 12px var(--mm-gutter) 0;
+    }
+}
+
+/* Motion: opacity and transform only, and none for a visitor who asks for less */
+
+@keyframes mm-fade {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes mm-shift {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+}
+
+@keyframes mm-slide {
+    from {
+        opacity: .4;
+        transform: translateX(-18px);
+    }
+}
+
+@keyframes mm-wait {
+    50% {
+        opacity: .45;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .mm[data-mm-anim="fade"] .mm__panel {
+        animation: mm-fade .16s ease-out;
+    }
+
+    .mm[data-mm-anim="shift"] .mm__panel {
+        animation: mm-shift .2s ease-out;
+    }
+
+    .mm[data-mm-mobile="drill"] .mm__item[data-mm-screen] > .mm__panel {
+        animation: mm-slide .22s ease-out;
+    }
+
+    .mm[data-mm-loading] .mm__panel[data-mm-empty]::before {
+        animation: mm-wait 1.2s ease-in-out infinite;
+    }
+
+    .mm__toggle::before {
+        transition: transform .15s;
+    }
+}

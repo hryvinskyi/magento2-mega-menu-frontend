@@ -1,0 +1,53 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\BlockViewInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\Block\ProductsRenderer;
+use Magento\Framework\Escaper;
+
+/**
+ * Product cards: the heading, then each product's picture and name as a link to it with its price beside, then
+ * "All ‹name›" of the tab's category with its count
+ *
+ * Nothing is printed when none of the products can still be shown.
+ *
+ * @var BlockViewInterface $view
+ * @var WrittenBlockInterface $part
+ * @var ProductsRenderer $renderer
+ * @var Escaper $escaper
+ */
+
+$products = $renderer->getProducts($part, $view);
+if ($products === []) {
+    return;
+}
+$all = $part->getAll();
+$allLink = $all?->getLink();
+?>
+<?php if ($part->getTitle() !== ''): ?>
+    <p class="mm__title"><?= $escaper->escapeHtml($part->getTitle()) ?></p>
+<?php endif; ?>
+<ul class="mm__products">
+    <?php foreach ($products as $product): ?>
+        <li class="mm__product">
+            <a class="mm__card" href="<?= $escaper->escapeUrl((string)$product->getProductUrl()) ?>"
+            ><?= /* @noEscape */ $view->renderPicture($renderer->getPicture($product, $view)) ?>
+                <span class="mm__name"><?= $escaper->escapeHtml((string)$product->getName()) ?></span></a>
+            <div class="mm__price"><?= /* @noEscape */ $renderer->getPrice($product, $part, $view) ?></div>
+        </li>
+    <?php endforeach; ?>
+</ul>
+<?php if ($all !== null && $allLink !== null): ?>
+    <a class="mm__more"
+       href="<?= $escaper->escapeUrl($allLink->getUrl()) ?>"
+        <?php if ($allLink->getTarget() !== ''): ?>
+            data-mm-target="<?= $escaper->escapeHtmlAttr($allLink->getTarget()) ?>"
+        <?php endif; ?>
+    ><?= $escaper->escapeHtml($view->getAllText($all)) ?><?php if ($all->getCount() !== null): ?>
+        <span class="mm__count"><?= $escaper->escapeHtml((string)$all->getCount()) ?></span><?php endif; ?></a>
+<?php endif; ?>

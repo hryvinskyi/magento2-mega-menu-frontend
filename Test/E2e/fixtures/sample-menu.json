@@ -1,0 +1,565 @@
+{
+  "mega_menu_export": 1,
+  "shop": "magento249.dev",
+  "exported_at": "2026-12-04 12:00:00",
+  "menus": [
+    {
+      "code": "browser-sample",
+      "name": "Browser sample",
+      "place": "header",
+      "design": {
+        "align": "center",
+        "mobile": "drill",
+        "anim": "fade"
+      },
+      "regular": {
+        "v": 1,
+        "kids": [
+          {
+            "id": "i_tops",
+            "k": "item",
+            "t": {
+              "*": "Tops"
+            },
+            "link": {
+              "k": "cat",
+              "path": "men/tops-men",
+              "address": "/men/tops-men.html"
+            },
+            "sub": "drop",
+            "kids": [
+              {
+                "id": "i_jackets",
+                "k": "item",
+                "t": {
+                  "*": "Jackets"
+                },
+                "link": {
+                  "k": "cat",
+                  "path": "men/tops-men/jackets-men",
+                  "address": "/men/tops-men/jackets-men.html"
+                }
+              },
+              {
+                "id": "i_tees",
+                "k": "item",
+                "t": {
+                  "*": "Tees"
+                },
+                "link": {
+                  "k": "cat",
+                  "path": "men/tops-men/tees-men",
+                  "address": "/men/tops-men/tees-men.html"
+                }
+              }
+            ]
+          },
+          {
+            "id": "i_shop",
+            "k": "item",
+            "t": {
+              "*": "Shop"
+            },
+            "link": {
+              "k": "cat",
+              "path": "men",
+              "address": "/men.html"
+            },
+            "sub": "mega",
+            "kids": [
+              {
+                "id": "c_browse",
+                "k": "col",
+                "w": 3,
+                "kids": [
+                  {
+                    "id": "b_cats",
+                    "k": "cats",
+                    "t": {
+                      "*": "Shop tops"
+                    },
+                    "root": {
+                      "k": "cat",
+                      "path": "men/tops-men",
+                      "address": "/men/tops-men.html"
+                    },
+                    "count": true
+                  },
+                  {
+                    "id": "b_links",
+                    "k": "links",
+                    "t": {
+                      "*": "Help"
+                    },
+                    "kids": [
+                      {
+                        "id": "l_contact",
+                        "k": "link",
+                        "t": {
+                          "*": "Contact us"
+                        },
+                        "link": {
+                          "k": "url",
+                          "u": "/contact/"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "c_filter",
+                "k": "col",
+                "w": 2,
+                "kids": [
+                  {
+                    "id": "b_filter",
+                    "k": "filter",
+                    "t": {
+                      "*": "By colour"
+                    },
+                    "attr": "color",
+                    "cat": {
+                      "k": "cat",
+                      "path": "men/tops-men",
+                      "address": "/men/tops-men.html"
+                    },
+                    "count": true
+                  }
+                ]
+              },
+              {
+                "id": "c_products",
+                "k": "col",
+                "w": 4,
+                "kids": [
+                  {
+                    "id": "b_products",
+                    "k": "products",
+                    "t": {
+                      "*": "New tees"
+                    },
+                    "src": "new",
+                    "cat": {
+                      "k": "cat",
+                      "path": "men/tops-men/tees-men",
+                      "address": "/men/tops-men/tees-men.html"
+                    },
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c_promo",
+                "k": "col",
+                "w": 3,
+                "kids": [
+                  {
+                    "id": "b_banner",
+                    "k": "banner",
+                    "img": {
+                      "file": "mega_menu/browser-sample/banner.png",
+                      "w": 300,
+                      "h": 260
+                    },
+                    "alt": {
+                      "*": "Shorts"
+                    },
+                    "kicker": {
+                      "*": "Summer"
+                    },
+                    "t": {
+                      "*": "Shorts for every trail"
+                    },
+                    "cta": {
+                      "*": "Shop now"
+                    },
+                    "link": {
+                      "k": "cat",
+                      "path": "men/bottoms-men/shorts-men",
+                      "address": "/men/bottoms-men/shorts-men.html"
+                    },
+                    "tone": "dark"
+                  },
+                  {
+                    "id": "b_cms",
+                    "k": "cms",
+                    "t": {
+                      "*": "Contact"
+                    },
+                    "ident": "contact-us-info"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "i_men",
+            "k": "item",
+            "t": {
+              "*": "Men"
+            },
+            "link": {
+              "k": "cat",
+              "path": "men",
+              "address": "/men.html"
+            },
+            "sub": "tabs",
+            "src": {
+              "k": "cat",
+              "path": "men",
+              "address": "/men.html"
+            },
+            "kids": [
+              {
+                "id": "c_tab",
+                "k": "col",
+                "w": 12,
+                "kids": [
+                  {
+                    "id": "b_tab_cats",
+                    "k": "cats",
+                    "t": {
+                      "*": "Categories"
+                    },
+                    "root": {
+                      "k": "tab"
+                    },
+                    "count": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g_bottoms",
+            "k": "cats",
+            "t": {
+              "*": "Bottoms"
+            },
+            "root": {
+              "k": "cat",
+              "path": "men/bottoms-men",
+              "address": "/men/bottoms-men.html"
+            },
+            "hideEmpty": true
+          },
+          {
+            "id": "i_contact",
+            "k": "item",
+            "t": {
+              "*": "Contact"
+            },
+            "link": {
+              "k": "url",
+              "u": "/contact/"
+            }
+          },
+          {
+            "id": "i_trade",
+            "k": "item",
+            "t": {
+              "*": "Trade prices"
+            },
+            "link": {
+              "k": "url",
+              "u": "/customer/account/"
+            },
+            "cond": {
+              "type": "mega_menu/combine",
+              "aggregator": "all",
+              "conditions": [
+                {
+                  "type": "customer_group",
+                  "attribute": null,
+                  "operator": "==",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "campaigns": []
+    },
+    {
+      "code": "browser-sample-in-place",
+      "name": "Browser sample in place",
+      "place": "header",
+      "design": {
+        "align": "center",
+        "mobile": "accordion",
+        "anim": "fade"
+      },
+      "regular": {
+        "v": 1,
+        "kids": [
+          {
+            "id": "i_tops",
+            "k": "item",
+            "t": {
+              "*": "Tops"
+            },
+            "link": {
+              "k": "cat",
+              "path": "men/tops-men",
+              "address": "/men/tops-men.html"
+            },
+            "sub": "drop",
+            "kids": [
+              {
+                "id": "i_jackets",
+                "k": "item",
+                "t": {
+                  "*": "Jackets"
+                },
+                "link": {
+                  "k": "cat",
+                  "path": "men/tops-men/jackets-men",
+                  "address": "/men/tops-men/jackets-men.html"
+                }
+              },
+              {
+                "id": "i_tees",
+                "k": "item",
+                "t": {
+                  "*": "Tees"
+                },
+                "link": {
+                  "k": "cat",
+                  "path": "men/tops-men/tees-men",
+                  "address": "/men/tops-men/tees-men.html"
+                }
+              }
+            ]
+          },
+          {
+            "id": "i_shop",
+            "k": "item",
+            "t": {
+              "*": "Shop"
+            },
+            "link": {
+              "k": "cat",
+              "path": "men",
+              "address": "/men.html"
+            },
+            "sub": "mega",
+            "kids": [
+              {
+                "id": "c_browse",
+                "k": "col",
+                "w": 3,
+                "kids": [
+                  {
+                    "id": "b_cats",
+                    "k": "cats",
+                    "t": {
+                      "*": "Shop tops"
+                    },
+                    "root": {
+                      "k": "cat",
+                      "path": "men/tops-men",
+                      "address": "/men/tops-men.html"
+                    },
+                    "count": true
+                  },
+                  {
+                    "id": "b_links",
+                    "k": "links",
+                    "t": {
+                      "*": "Help"
+                    },
+                    "kids": [
+                      {
+                        "id": "l_contact",
+                        "k": "link",
+                        "t": {
+                          "*": "Contact us"
+                        },
+                        "link": {
+                          "k": "url",
+                          "u": "/contact/"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "c_filter",
+                "k": "col",
+                "w": 2,
+                "kids": [
+                  {
+                    "id": "b_filter",
+                    "k": "filter",
+                    "t": {
+                      "*": "By colour"
+                    },
+                    "attr": "color",
+                    "cat": {
+                      "k": "cat",
+                      "path": "men/tops-men",
+                      "address": "/men/tops-men.html"
+                    },
+                    "count": true
+                  }
+                ]
+              },
+              {
+                "id": "c_products",
+                "k": "col",
+                "w": 4,
+                "kids": [
+                  {
+                    "id": "b_products",
+                    "k": "products",
+                    "t": {
+                      "*": "New tees"
+                    },
+                    "src": "new",
+                    "cat": {
+                      "k": "cat",
+                      "path": "men/tops-men/tees-men",
+                      "address": "/men/tops-men/tees-men.html"
+                    },
+                    "n": 3
+                  }
+                ]
+              },
+              {
+                "id": "c_promo",
+                "k": "col",
+                "w": 3,
+                "kids": [
+                  {
+                    "id": "b_banner",
+                    "k": "banner",
+                    "img": {
+                      "file": "mega_menu/browser-sample/banner.png",
+                      "w": 300,
+                      "h": 260
+                    },
+                    "alt": {
+                      "*": "Shorts"
+                    },
+                    "kicker": {
+                      "*": "Summer"
+                    },
+                    "t": {
+                      "*": "Shorts for every trail"
+                    },
+                    "cta": {
+                      "*": "Shop now"
+                    },
+                    "link": {
+                      "k": "cat",
+                      "path": "men/bottoms-men/shorts-men",
+                      "address": "/men/bottoms-men/shorts-men.html"
+                    },
+                    "tone": "dark"
+                  },
+                  {
+                    "id": "b_cms",
+                    "k": "cms",
+                    "t": {
+                      "*": "Contact"
+                    },
+                    "ident": "contact-us-info"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "i_men",
+            "k": "item",
+            "t": {
+              "*": "Men"
+            },
+            "link": {
+              "k": "cat",
+              "path": "men",
+              "address": "/men.html"
+            },
+            "sub": "tabs",
+            "src": {
+              "k": "cat",
+              "path": "men",
+              "address": "/men.html"
+            },
+            "kids": [
+              {
+                "id": "c_tab",
+                "k": "col",
+                "w": 12,
+                "kids": [
+                  {
+                    "id": "b_tab_cats",
+                    "k": "cats",
+                    "t": {
+                      "*": "Categories"
+                    },
+                    "root": {
+                      "k": "tab"
+                    },
+                    "count": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g_bottoms",
+            "k": "cats",
+            "t": {
+              "*": "Bottoms"
+            },
+            "root": {
+              "k": "cat",
+              "path": "men/bottoms-men",
+              "address": "/men/bottoms-men.html"
+            },
+            "hideEmpty": true
+          },
+          {
+            "id": "i_contact",
+            "k": "item",
+            "t": {
+              "*": "Contact"
+            },
+            "link": {
+              "k": "url",
+              "u": "/contact/"
+            }
+          },
+          {
+            "id": "i_trade",
+            "k": "item",
+            "t": {
+              "*": "Trade prices"
+            },
+            "link": {
+              "k": "url",
+              "u": "/customer/account/"
+            },
+            "cond": {
+              "type": "mega_menu/combine",
+              "aggregator": "all",
+              "conditions": [
+                {
+                  "type": "customer_group",
+                  "attribute": null,
+                  "operator": "==",
+                  "value": "2"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "campaigns": []
+    }
+  ]
+}

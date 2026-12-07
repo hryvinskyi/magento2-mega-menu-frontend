@@ -1,0 +1,30 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenColumnInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuPanels;
+use Magento\Framework\Escaper;
+
+/**
+ * The columns of a panel or of a tab, each carrying its widths and the screens it is not shown on, with its blocks
+ *
+ * @var MenuPanels $view This module's own view of a panel: a partial of its own, not a published surface
+ * @var list<WrittenColumnInterface> $columns
+ * @var Escaper $escaper
+ */
+?>
+<div class="mm__cols">
+    <?php foreach ($columns as $column): ?>
+        <div class="<?= $escaper->escapeHtmlAttr($view->getColumnClasses($column)) ?>"
+             data-mm-part="<?= $escaper->escapeHtmlAttr($column->getPartId()) ?>"
+             data-mm-key="<?= $escaper->escapeHtmlAttr($column->getKey()) ?>">
+            <?php foreach ($column->getBlocks() as $columnBlock): ?>
+                <?= /* @noEscape */ $view->renderBlock($columnBlock) ?>
+            <?php endforeach; ?>
+        </div>
+    <?php endforeach; ?>
+</div>

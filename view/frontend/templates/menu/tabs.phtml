@@ -1,0 +1,56 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\SubmenuViewInterface;
+use Magento\Framework\Escaper;
+
+/**
+ * A tabbed submenu: the list of its tabs, each the link to its category with its count, then one panel per tab
+ * holding its columns, the first tab selected and its panel the only one shown
+ *
+ * On a screen where the menu is a drawer the list of tabs is what a visitor gets, as links; the styles show no tab
+ * panel there.
+ *
+ * @var SubmenuViewInterface $view
+ * @var WrittenEntryInterface $entry
+ * @var Escaper $escaper
+ */
+
+$tabs = $entry->getSubmenu()?->getTabs() ?? [];
+?>
+<ul class="mm__tabs" role="tablist">
+    <?php foreach ($tabs as $index => $tab): ?>
+        <?php
+        $tabLink = $tab->getLink();
+        $count = $tab->getCount();
+        ?>
+        <li class="mm__tabitem" role="presentation">
+            <a class="mm__tab" role="tab"
+               id="<?= $escaper->escapeHtmlAttr($view->getTabId($tab)) ?>"
+               aria-controls="<?= $escaper->escapeHtmlAttr($view->getTabPanelId($tab)) ?>"
+               aria-selected="<?= $index === 0 ? 'true' : 'false' ?>"
+                <?php if ($tabLink !== null): ?>
+                    href="<?= $escaper->escapeUrl($tabLink->getUrl()) ?>"
+                    <?php if ($tabLink->getTarget() !== ''): ?>
+                        data-mm-target="<?= $escaper->escapeHtmlAttr($tabLink->getTarget()) ?>"
+                    <?php endif; ?>
+                <?php else: ?>
+                    tabindex="0"
+                <?php endif; ?>
+            ><?= $escaper->escapeHtml($tab->getTitle()) ?><?php if ($count !== null): ?>
+                <span class="mm__count"><?= $escaper->escapeHtml((string)$count) ?></span><?php endif; ?></a>
+        </li>
+    <?php endforeach; ?>
+</ul>
+<?php foreach ($tabs as $index => $tab): ?>
+    <div class="mm__tabpanel" role="tabpanel"
+         id="<?= $escaper->escapeHtmlAttr($view->getTabPanelId($tab)) ?>"
+         aria-labelledby="<?= $escaper->escapeHtmlAttr($view->getTabId($tab)) ?>"
+        <?php if ($index !== 0): ?>hidden<?php endif; ?>
+    ><?= /* @noEscape */ $view->renderColumns($tab->getColumns()) ?></div>
+<?php endforeach; ?>

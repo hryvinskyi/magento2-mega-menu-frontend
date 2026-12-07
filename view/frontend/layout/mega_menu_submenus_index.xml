@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<!--
+The submenus a page asks for apart: the answer is this block alone, with no page around it. The price renderer a
+products block prints with is declared as the platform's own pages declare it, so a price in an answer reads as it
+does on a page.
+-->
+<layout xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/layout_generic.xsd">
+    <container name="root">
+        <block class="Hryvinskyi\MegaMenuFrontend\Block\Submenus" name="hryvinskyi.mega_menu.submenus"/>
+    </container>
+    <block class="Magento\Framework\Pricing\Render" name="product.price.render.default">
+        <arguments>
+            <argument name="price_render_handle" xsi:type="string">catalog_product_prices</argument>
+            <argument name="use_link_for_as_low_as" xsi:type="boolean">true</argument>
+        </arguments>
+    </block>
+</layout>

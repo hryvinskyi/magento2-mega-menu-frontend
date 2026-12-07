@@ -1,0 +1,21 @@
+/*
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/*
+ * The header of a theme built on the platform's own front-end library (the markup of Magento_Theme), where the
+ * menu takes the place of the theme's own: the only rules of the menu's styles that reach outside `.mm`, each with
+ * what it is for. They belong to the critical style of that family, since the bar must stand where it belongs on
+ * the first paint.
+ */
+
+/*
+ * From the theme's phone width up, the theme's block of sections hides each of its children except the theme's own
+ * menu (`.nav-sections-item-content > *`). The menu stands in the place of that menu, so it is shown there; the
+ * class makes the rule hold whichever of the two style sheets arrives last.
+ */
+.nav-sections-item-content > .mm {
+    display: block;
+}

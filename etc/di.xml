@@ -1,0 +1,255 @@
+<?xml version="1.0"?>
+<!--
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <!-- How each kind of block of a panel is printed: a module adds a kind with an item named after it -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\BlockRenderers">
+        <arguments>
+            <argument name="renderers" xsi:type="array">
+                <item name="cats" xsi:type="object">HryvinskyiMegaMenuCategoryGroupBlockRenderer</item>
+                <item name="links" xsi:type="object">HryvinskyiMegaMenuLinksBlockRenderer</item>
+                <item name="filter" xsi:type="object">HryvinskyiMegaMenuFilterBlockRenderer</item>
+                <item name="products" xsi:type="object">HryvinskyiMegaMenuProductsBlockRenderer</item>
+                <item name="banner" xsi:type="object">HryvinskyiMegaMenuBannerBlockRenderer</item>
+                <item name="cms" xsi:type="object">HryvinskyiMegaMenuCmsBlockRenderer</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- A category group: links, or tiles with their pictures -->
+    <virtualType name="HryvinskyiMegaMenuCategoryGroupBlockRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\ViewModel\Block\CategoryGroupRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="string">cats</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/block/cats.phtml</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- Links chosen by hand -->
+    <virtualType name="HryvinskyiMegaMenuLinksBlockRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\ViewModel\Block\TemplateBlockRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="string">links</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/block/links.phtml</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- Links to a category narrowed to each value of an attribute, with swatches -->
+    <virtualType name="HryvinskyiMegaMenuFilterBlockRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\ViewModel\Block\FilterRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="string">filter</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/block/filter.phtml</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- Product cards with the visitor's prices -->
+    <virtualType name="HryvinskyiMegaMenuProductsBlockRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\ViewModel\Block\ProductsRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="string">products</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/block/products.phtml</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- A banner -->
+    <virtualType name="HryvinskyiMegaMenuBannerBlockRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\ViewModel\Block\BannerRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="string">banner</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/block/banner.phtml</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- A CMS block's content -->
+    <virtualType name="HryvinskyiMegaMenuCmsBlockRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\ViewModel\Block\CmsRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="string">cms</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/block/cms.phtml</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- The products a menu prints are read with one collection -->
+    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Render\Product\ProductsReaderInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Render\Product\Adapter\ProductCollectionReader"/>
+
+    <!-- What each theme family brings for the menu: a module adds an item named after the family's code -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\FamilyPresentations">
+        <arguments>
+            <argument name="presentations" xsi:type="array">
+                <item name="standard" xsi:type="object">HryvinskyiMegaMenuStandardPresentation</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        The family of themes built on the platform's own front-end library: the widths of the library's own
+        breakpoints, a bar from the width at which the library's themes leave their phone layout, and the script
+        adapter of the library's module loader. Asked last, it is the family of every theme no other family claims.
+    -->
+    <type name="Hryvinskyi\MegaMenu\Model\Storefront\ThemeFamilies">
+        <arguments>
+            <argument name="families" xsi:type="array">
+                <item name="standard" xsi:type="object" sortOrder="1000">HryvinskyiMegaMenuStandardFamily</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuStandardFamily"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Storefront\FallbackThemeFamily">
+        <arguments>
+            <argument name="code" xsi:type="string">standard</argument>
+            <argument name="label" xsi:type="string" translate="true">Luma-based</argument>
+            <argument name="breakpoints" xsi:type="array">
+                <item name="xs" xsi:type="number">480</item>
+                <item name="s" xsi:type="number">640</item>
+                <item name="m" xsi:type="number">768</item>
+                <item name="l" xsi:type="number">1024</item>
+                <item name="xl" xsi:type="number">1440</item>
+            </argument>
+            <argument name="barFrom" xsi:type="string">m</argument>
+            <argument name="defaultAdapter" xsi:type="string">requirejs</argument>
+        </arguments>
+    </virtualType>
+
+    <!--
+        Such themes bring their own button and drawer, and the menu is one of the drawer's sections. Their styles are
+        written by the workspace's style tool for the family's breakpoints (frontend/storefront, npm run build).
+    -->
+    <virtualType name="HryvinskyiMegaMenuStandardPresentation"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\ConfiguredFamilyPresentation">
+        <arguments>
+            <argument name="ownsDrawer" xsi:type="boolean">true</argument>
+            <argument name="criticalStyle" xsi:type="string">Hryvinskyi_MegaMenuFrontend::css/standard/critical-{bar}.css</argument>
+            <argument name="stylesheet" xsi:type="string">Hryvinskyi_MegaMenuFrontend::css/standard/menu.css</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- The scripts that open and close the menu: the library's module loader starts it, or nothing does -->
+    <type name="Hryvinskyi\MegaMenu\Model\Storefront\ScriptAdapters">
+        <arguments>
+            <argument name="adapters" xsi:type="array">
+                <item name="requirejs" xsi:type="object">HryvinskyiMegaMenuRequireJsAdapter</item>
+                <item name="none" xsi:type="object">HryvinskyiMegaMenuNoScriptAdapter</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuRequireJsAdapter"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Storefront\ConfiguredScriptAdapter">
+        <arguments>
+            <argument name="code" xsi:type="string">requirejs</argument>
+            <argument name="label" xsi:type="string" translate="true">RequireJS (Luma)</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuNoScriptAdapter"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Storefront\ConfiguredScriptAdapter">
+        <arguments>
+            <argument name="code" xsi:type="string">none</argument>
+            <argument name="label" xsi:type="string" translate="true">None</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- How each script adapter is started: a module adds an item named after the adapter's code -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\AdapterBootstraps">
+        <arguments>
+            <argument name="bootstraps" xsi:type="array">
+                <item name="requirejs" xsi:type="object">HryvinskyiMegaMenuRequireJsBootstrap</item>
+                <item name="none" xsi:type="object">HryvinskyiMegaMenuNoScriptBootstrap</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuRequireJsBootstrap"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\TemplateAdapterBootstrap">
+        <arguments>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::adapter/requirejs.phtml</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuNoScriptBootstrap"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\TemplateAdapterBootstrap"/>
+
+    <!-- An init block is printed inside a script element: its JSON escapes the characters that could close it -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\ScriptInit">
+        <arguments>
+            <argument name="serializer" xsi:type="object">Magento\Framework\Serialize\Serializer\JsonHexTag</argument>
+        </arguments>
+    </type>
+
+    <!-- How each kind of submenu is printed in its panel: a module adds a kind with an item named after it -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenuRenderers">
+        <arguments>
+            <argument name="renderers" xsi:type="array">
+                <item name="dropdown" xsi:type="object">HryvinskyiMegaMenuDropdownRenderer</item>
+                <item name="panel" xsi:type="object">HryvinskyiMegaMenuPanelRenderer</item>
+                <item name="tabs" xsi:type="object">HryvinskyiMegaMenuTabsRenderer</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!-- A dropdown: a list of entries, each printed as an entry of the bar is -->
+    <virtualType name="HryvinskyiMegaMenuDropdownRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\Submenu\TemplateSubmenuRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="const">Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenSubmenuInterface::DROPDOWN</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/dropdown.phtml</argument>
+            <argument name="panelClasses" xsi:type="string">mm__panel--drop</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- A panel: columns on the twelve-column grid -->
+    <virtualType name="HryvinskyiMegaMenuPanelRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\Submenu\GridSubmenuRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="const">Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenSubmenuInterface::PANEL</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/panel.phtml</argument>
+            <argument name="panelClasses" xsi:type="string">mm__panel--mega</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- Tabs: one per subcategory, each over a panel of columns -->
+    <virtualType name="HryvinskyiMegaMenuTabsRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\Submenu\GridSubmenuRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="const">Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenSubmenuInterface::TABS</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/tabs.phtml</argument>
+            <argument name="panelClasses" xsi:type="string">mm__panel--tabs</argument>
+        </arguments>
+    </virtualType>
+
+    <!-- The config is printed inside a script element: its JSON escapes the characters that could close it -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\ScriptConfig">
+        <arguments>
+            <argument name="serializer" xsi:type="object">Magento\Framework\Serialize\Serializer\JsonHexTag</argument>
+        </arguments>
+    </type>
+
+    <!-- Each print renders its partials through a block of its own -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\Partials" shared="false"/>
+
+    <!-- Each printing reads the request in progress -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\RenderedRequest" shared="false"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\ViewedPage" shared="false"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\AddressedPage" shared="false"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenusAnswer" shared="false"/>
+
+    <!-- A menu block prints into the page being viewed; the answer of its submenus gives the page its address names -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\MenuState">
+        <arguments>
+            <argument name="page" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Render\ViewedPage</argument>
+        </arguments>
+    </type>
+
+    <!-- The layouts that are not pages, and so have no header: the submenus a page's script asks for -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Placement\HeaderMenu">
+        <arguments>
+            <argument name="notPages" xsi:type="array">
+                <item name="submenus" xsi:type="string">mega_menu_submenus_index</item>
+            </argument>
+        </arguments>
+    </type>
+</config>

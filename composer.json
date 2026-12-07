@@ -1,0 +1,40 @@
+{
+    "name": "hryvinskyi/magento2-mega-menu-frontend",
+    "description": "The storefront of the mega menu for Magento 2: its place in the page, the markup, the styles and the script, submenus loaded when first needed, and a widget.",
+    "type": "magento2-module",
+    "version": "1.0.0",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Volodymyr Hryvinskyi",
+            "email": "volodymyr@hryvinskyi.com"
+        }
+    ],
+    "require": {
+        "php": "~8.1.0||~8.2.0||~8.3.0||~8.4.0||~8.5.0",
+        "hryvinskyi/magento2-mega-menu": "^1.0",
+        "hryvinskyi/magento2-mega-menu-api": "^1.0",
+        "hryvinskyi/magento2-theme-assets": "^1.0.1",
+        "magento/framework": "*",
+        "magento/module-catalog": "*",
+        "magento/module-catalog-inventory": "*",
+        "magento/module-cms": "*",
+        "magento/module-customer": "*",
+        "magento/module-store": "*",
+        "magento/module-theme": "*",
+        "magento/module-widget": "*"
+    },
+    "require-dev": {
+        "hryvinskyi/magento2-category-availability": "^1.0",
+        "magento/module-page-cache": "*",
+        "symfony/css-selector": "^6.4 || ^7.0"
+    },
+    "autoload": {
+        "files": [
+            "registration.php"
+        ],
+        "psr-4": {
+            "Hryvinskyi\\MegaMenuFrontend\\": ""
+        }
+    }
+}

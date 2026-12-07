@@ -1,0 +1,22 @@
+parameters:
+    level: 10
+    phpVersion: 80100
+    paths:
+        - .
+    excludePaths:
+        - vendor (?)
+    bootstrapFiles:
+        - ../../../../vendor/autoload.php
+        - ../../../../dev/tests/integration/framework/autoload.php
+    scanFiles:
+        - Test/phpstan/generated/MenuStateFactory.stub
+        - Test/phpstan/generated/PrintedViewsFactory.stub
+        - Test/phpstan/generated/PrintedMenuFactory.stub
+        - Test/phpstan/generated/MenuNavFactory.stub
+        - Test/phpstan/generated/MenuEntriesFactory.stub
+        - Test/phpstan/generated/MenuPanelsFactory.stub
+        - Test/phpstan/generated/BlockPartsFactory.stub
+        - Test/phpstan/generated/TemplateFactory.stub
+    scanDirectories:
+        - ../../../../generated/code
+        - ../../../../dev/tests/integration/framework

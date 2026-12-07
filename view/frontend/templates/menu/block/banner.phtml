@@ -1,0 +1,57 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\BlockViewInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\Block\BannerRenderer;
+use Magento\Framework\Escaper;
+
+/**
+ * A banner: a link, or a plain box when it leads nowhere, holding its picture, the kicker, its heading and the call
+ * to action, in its tone
+ *
+ * @var BlockViewInterface $view
+ * @var WrittenBlockInterface $part
+ * @var BannerRenderer $renderer
+ * @var Escaper $escaper
+ */
+
+$link = $part->getLink();
+$picture = $part->getPicture();
+$kicker = $renderer->getKicker($part);
+$callToAction = $renderer->getCallToAction($part);
+?>
+<?php if ($link !== null): ?>
+<a class="<?= $escaper->escapeHtmlAttr($renderer->getClasses($part)) ?>"
+   href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+    <?php if ($link->getTarget() !== ''): ?>
+        data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
+    <?php endif; ?>
+    <?php if ($link->isExternal()): ?>
+        rel="external noopener"
+    <?php endif; ?>
+>
+<?php else: ?>
+<div class="<?= $escaper->escapeHtmlAttr($renderer->getClasses($part)) ?>">
+<?php endif; ?>
+    <?php if ($picture !== null): ?>
+        <?= /* @noEscape */ $view->renderPicture($view->getPicture($picture)) ?>
+    <?php endif; ?>
+    <?php if ($kicker !== ''): ?>
+        <span class="mm__kicker"><?= $escaper->escapeHtml($kicker) ?></span>
+    <?php endif; ?>
+    <?php if ($part->getTitle() !== ''): ?>
+        <span class="mm__heading"><?= $escaper->escapeHtml($part->getTitle()) ?></span>
+    <?php endif; ?>
+    <?php if ($callToAction !== ''): ?>
+        <span class="mm__cta"><?= $escaper->escapeHtml($callToAction) ?></span>
+    <?php endif; ?>
+<?php if ($link !== null): ?>
+</a>
+<?php else: ?>
+</div>
+<?php endif; ?>

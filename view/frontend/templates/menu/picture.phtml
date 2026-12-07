@@ -1,0 +1,18 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Magento\Framework\Escaper;
+
+/**
+ * A picture of a panel, with the attributes the menu's view model prepared for it
+ *
+ * @var array<string, string> $picture Attribute name → value
+ * @var Escaper $escaper
+ */
+?>
+<img<?php foreach ($picture as $name => $value): ?>
+    <?= $escaper->escapeHtmlAttr($name) ?>="<?= $escaper->escapeHtmlAttr($value) ?>"<?php endforeach; ?>>

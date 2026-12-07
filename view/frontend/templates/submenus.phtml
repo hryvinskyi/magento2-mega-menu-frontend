@@ -1,0 +1,30 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuFrontend\Block\Submenus;
+use Magento\Framework\Escaper;
+
+/**
+ * The submenus of the bar, each inside an element naming the id of the panel it fills, written by the same partial
+ * that writes a panel's content into a page
+ *
+ * @var Submenus $block
+ * @var Escaper $escaper
+ */
+
+$entries = $block->getEntries();
+if ($entries === null) {
+    return;
+}
+?>
+<?php foreach ($entries->getEntries() as $entry): ?>
+    <?php if ($entry->getSubmenu() !== null): ?>
+        <div data-mm-for="<?= $escaper->escapeHtmlAttr($entries->getPanelId($entry)) ?>"><?=
+            /* @noEscape */ $entries->renderPanelContent($entry)
+        ?></div>
+    <?php endif; ?>
+<?php endforeach; ?>

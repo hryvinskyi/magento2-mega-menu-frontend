@@ -1,0 +1,23 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuPanels;
+use Magento\Framework\Escaper;
+
+/**
+ * The wrapper of a block of a panel: its kind, the screens it is not shown on, and what its kind printed
+ *
+ * @var MenuPanels $view This module's own view of a panel: a partial of its own, not a published surface
+ * @var WrittenBlockInterface $part
+ * @var string $content What the block's kind printed, as HTML
+ * @var Escaper $escaper
+ */
+?>
+<div class="<?= $escaper->escapeHtmlAttr($view->getBlockClasses($part)) ?>"
+     data-mm-part="<?= $escaper->escapeHtmlAttr($part->getPartId()) ?>"
+     data-mm-key="<?= $escaper->escapeHtmlAttr($part->getKey()) ?>"><?= /* @noEscape */ $content ?></div>

@@ -1,0 +1,49 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\BlockViewInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\Block\FilterRenderer;
+use Magento\Framework\Escaper;
+
+/**
+ * Filter links: its heading, then a link to the category narrowed to each value, with the value's swatch when it has
+ * one and its count when the block shows counts
+ *
+ * @var BlockViewInterface $view
+ * @var WrittenBlockInterface $part
+ * @var FilterRenderer $renderer
+ * @var Escaper $escaper
+ */
+?>
+<?php if ($part->getTitle() !== ''): ?>
+    <p class="mm__title"><?= $escaper->escapeHtml($part->getTitle()) ?></p>
+<?php endif; ?>
+<ul class="mm__links">
+    <?php foreach ($part->getEntries() as $entry): ?>
+        <?php
+        $link = $entry->getLink();
+        $swatch = $renderer->swatch($entry, $view);
+        $count = $entry->getCount();
+        ?>
+        <li>
+            <?php if ($link === null): ?>
+                <span class="mm__link"><?= $escaper->escapeHtml($entry->getTitle()) ?></span>
+            <?php else: ?>
+                <a class="<?= $escaper->escapeHtmlAttr($view->getLinkClasses($link)) ?>"
+                   href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+                ><?php if ($swatch['colour'] !== ''): ?>
+                    <span class="mm__swatch" aria-hidden="true"
+                          style="background-color: <?= $escaper->escapeHtmlAttr($swatch['colour']) ?>"></span>
+                <?php endif; ?><?php if ($swatch['picture'] !== []): ?>
+                    <?= /* @noEscape */ $view->renderPicture($swatch['picture']) ?>
+                <?php endif; ?><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($count !== null): ?>
+                    <span class="mm__count"><?= $escaper->escapeHtml((string)$count) ?></span><?php endif; ?></a>
+            <?php endif; ?>
+        </li>
+    <?php endforeach; ?>
+</ul>

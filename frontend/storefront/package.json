@@ -1,0 +1,23 @@
+{
+    "name": "@hryvinskyi/mega-menu-storefront",
+    "description": "Sources of the mega menu's storefront script: the framework-free core that opens and closes a menu the server has written, built into view/frontend/web/js/.",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=22.15"
+    },
+    "scripts": {
+        "build": "node scripts/build.mjs",
+        "check": "node scripts/check.mjs",
+        "test": "node --import tsx --test 'src/**/*.test.ts' 'test/**/*.test.ts'",
+        "verify-build": "node scripts/verify-build.mjs"
+    },
+    "devDependencies": {
+        "@happy-dom/global-registrator": "21.0.4",
+        "@types/node": "26.6.3",
+        "esbuild": "0.28.2",
+        "happy-dom": "21.0.4",
+        "tsx": "4.23.15",
+        "typescript": "7.0.2"
+    }
+}

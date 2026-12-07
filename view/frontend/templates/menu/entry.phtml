@@ -1,0 +1,75 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntries;
+use Magento\Framework\Escaper;
+
+/**
+ * An entry of the bar or of a dropdown, with the control and the panel of its submenu
+ *
+ * When submenus open on hover the entry is its link (or its title, without one) and a separate control beside it,
+ * which reads "Show …" or "Hide …" to a screen reader. When they open on click the title itself is the control,
+ * and the link to the entry's target is the "All …" link at the head of its panel. A link names what it leads to
+ * in `data-mm-target`, so the link to the page being viewed can be marked in a copy printed once for every page.
+ * When the page asks for the submenus apart, the panel is printed empty and marked so, for its script to fill.
+ *
+ * @var MenuEntries $view
+ * @var WrittenEntryInterface $entry
+ * @var Escaper $escaper
+ */
+
+$link = $entry->getLink();
+$submenu = $entry->getSubmenu();
+$badge = $entry->getBadge();
+?>
+<li class="<?= $escaper->escapeHtmlAttr($view->getItemClasses($entry)) ?>"
+    data-mm-part="<?= $escaper->escapeHtmlAttr($entry->getPartId()) ?>"
+    data-mm-key="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>">
+    <?php if ($submenu !== null && $view->opensOnClick()): ?>
+        <button type="button" class="mm__link mm__link--toggle" aria-expanded="false"
+                aria-controls="<?= $escaper->escapeHtmlAttr($view->getPanelId($entry)) ?>"
+        ><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
+            <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?></button>
+    <?php else: ?>
+        <?php if ($link === null): ?>
+            <span class="mm__link"><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
+                <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?></span>
+        <?php else: ?>
+            <a class="<?= $escaper->escapeHtmlAttr($view->getLinkClasses($link)) ?>"
+               href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+                <?php if ($link->getTarget() !== ''): ?>
+                    data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
+                <?php endif; ?>
+                <?php if ($link->isExternal()): ?>
+                    rel="external noopener"
+                <?php endif; ?>
+            ><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
+                <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?></a>
+        <?php endif; ?>
+        <?php if ($submenu !== null): ?>
+            <button type="button" class="mm__toggle" aria-expanded="false"
+                    aria-controls="<?= $escaper->escapeHtmlAttr($view->getPanelId($entry)) ?>">
+                <span class="mm__sr"
+                      data-mm-show="<?= $escaper->escapeHtmlAttr($view->getShowText($entry)) ?>"
+                      data-mm-hide="<?= $escaper->escapeHtmlAttr($view->getHideText($entry)) ?>"
+                ><?= $escaper->escapeHtml($view->getShowText($entry)) ?></span>
+            </button>
+        <?php endif; ?>
+    <?php endif; ?>
+    <?php if ($submenu !== null): ?>
+        <?php if ($view->hasEmptyPanels()): ?>
+            <div class="<?= $escaper->escapeHtmlAttr($view->getPanelClasses($entry)) ?>"
+                 id="<?= $escaper->escapeHtmlAttr($view->getPanelId($entry)) ?>"
+                 data-mm-panel data-mm-empty></div>
+        <?php else: ?>
+            <div class="<?= $escaper->escapeHtmlAttr($view->getPanelClasses($entry)) ?>"
+                 id="<?= $escaper->escapeHtmlAttr($view->getPanelId($entry)) ?>"
+                 data-mm-panel><?= /* @noEscape */ $view->renderPanelContent($entry) ?></div>
+        <?php endif; ?>
+    <?php endif; ?>
+</li>

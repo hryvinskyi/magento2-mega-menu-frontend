@@ -1,0 +1,25 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\EntryListInterface;
+
+/**
+ * A dropdown: the list of its entries, each printed as an entry of the bar is, so a dropdown inside a dropdown
+ * comes with its own control and panel
+ *
+ * @var EntryListInterface $entries
+ * @var WrittenEntryInterface $entry
+ */
+
+$children = $entry->getSubmenu()?->getEntries() ?? [];
+?>
+<ul class="mm__list">
+    <?php foreach ($children as $child): ?>
+        <?= /* @noEscape */ $entries->render($child) ?>
+    <?php endforeach; ?>
+</ul>

@@ -1,0 +1,19 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuFrontend\Api\ScriptStartInterface;
+
+/**
+ * Starts the menu's script the way the platform's script library starts scripts: one init block, which the library
+ * reads when the page is ready, loads the module named in it, and calls it with the menu's `nav`
+ *
+ * @var ScriptStartInterface $view
+ */
+?>
+<script type="text/x-magento-init"><?= /* @noEscape */ $view->getScriptInit(
+    'Hryvinskyi_MegaMenuFrontend/js/adapter/requirejs'
+) ?></script>

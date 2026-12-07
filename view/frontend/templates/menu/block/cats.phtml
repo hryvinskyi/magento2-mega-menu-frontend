@@ -1,0 +1,67 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\BlockViewInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\Block\CategoryGroupRenderer;
+use Magento\Framework\Escaper;
+
+/**
+ * A category group: its heading, then its categories as links or as tiles holding their pictures, each with its
+ * badge and its count when it has them, then "All ‹name›" of the group's category
+ *
+ * @var BlockViewInterface $view
+ * @var WrittenBlockInterface $part
+ * @var CategoryGroupRenderer $renderer
+ * @var Escaper $escaper
+ */
+
+$all = $part->getAll();
+$allLink = $all?->getLink();
+?>
+<?php if ($part->getTitle() !== ''): ?>
+    <p class="mm__title"><?= $escaper->escapeHtml($part->getTitle()) ?></p>
+<?php endif; ?>
+<ul class="<?= $escaper->escapeHtmlAttr($renderer->getListClasses($part)) ?>">
+    <?php foreach ($part->getEntries() as $entry): ?>
+        <?php
+        $link = $entry->getLink();
+        $picture = $entry->getPicture();
+        $badge = $entry->getBadge();
+        $count = $entry->getCount();
+        ?>
+        <li>
+            <?php if ($link === null): ?>
+                <span class="mm__link"><?= $escaper->escapeHtml($entry->getTitle()) ?></span>
+            <?php else: ?>
+                <a class="<?= $escaper->escapeHtmlAttr($view->getLinkClasses($link)) ?>"
+                   href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+                    <?php if ($link->getTarget() !== ''): ?>
+                        data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
+                    <?php endif; ?>
+                    <?php if ($link->isExternal()): ?>
+                        rel="external noopener"
+                    <?php endif; ?>
+                ><?php if ($picture !== null): ?>
+                    <?= /* @noEscape */ $view->renderPicture($view->getPicture($picture)) ?>
+                <?php endif; ?><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
+                    <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?><?php
+                    if ($count !== null): ?>
+                    <span class="mm__count"><?= $escaper->escapeHtml((string)$count) ?></span><?php endif; ?></a>
+            <?php endif; ?>
+        </li>
+    <?php endforeach; ?>
+</ul>
+<?php if ($all !== null && $allLink !== null): ?>
+    <a class="mm__more"
+       href="<?= $escaper->escapeUrl($allLink->getUrl()) ?>"
+        <?php if ($allLink->getTarget() !== ''): ?>
+            data-mm-target="<?= $escaper->escapeHtmlAttr($allLink->getTarget()) ?>"
+        <?php endif; ?>
+    ><?= $escaper->escapeHtml($view->getAllText($all)) ?><?php if ($all->getCount() !== null): ?>
+        <span class="mm__count"><?= $escaper->escapeHtml((string)$all->getCount()) ?></span><?php endif; ?></a>
+<?php endif; ?>

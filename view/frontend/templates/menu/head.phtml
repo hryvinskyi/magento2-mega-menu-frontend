@@ -1,0 +1,33 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntries;
+use Magento\Framework\Escaper;
+
+/**
+ * The head every panel starts with: "Back" to the screen before it in the drawer, and "All …", the link to the
+ * entry's own target, when the entry has one
+ *
+ * @var MenuEntries $view
+ * @var WrittenEntryInterface $entry
+ * @var Escaper $escaper
+ */
+
+$link = $entry->getLink();
+?>
+<div class="mm__head">
+    <button type="button" class="mm__back"><?= $escaper->escapeHtml(__('Back')) ?></button>
+    <?php if ($link !== null): ?>
+        <a class="mm__all mm__all--self"
+           href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+            <?php if ($link->isExternal()): ?>
+                rel="external noopener"
+            <?php endif; ?>
+        ><?= $escaper->escapeHtml($view->getAllText($entry)) ?></a>
+    <?php endif; ?>
+</div>
