@@ -1,6 +1,6 @@
 # Mega menu storefront for Magento
 
-The storefront half of the mega menu. It takes the theme's top menu out of the header of a store view whose header shows a published menu, prints that menu in its place, and prints a menu placed by hand wherever a widget or a layout block names it. It prints the menu as accessible HTML, styles it for themes built on the platform's own front-end library, and starts a small script that opens and closes it. Submenus can come with the page or arrive in one cached request when a visitor first heads for the menu. It adds no menu and no admin page: `hryvinskyi/magento2-mega-menu` holds the menus, and an admin module is where they are created.
+The storefront half of the mega menu. It takes the theme's top menu out of the header of a store view whose header shows a published menu, prints that menu in its place, and prints a menu placed by hand wherever a widget or a layout block names it. It prints the menu as accessible HTML, styles it for themes built on the platform's own front-end library, and starts a small script that opens and closes it. Submenus can come with the page or arrive in one cached request when a visitor first heads for the menu. It adds no menu and no admin page: `hryvinskyi/magento2-mega-menu` holds the menus, and an admin module is where they are created and edited. It also draws a menu's saved draft at a signed address, so that the admin's editor can frame the storefront's own render of it.
 
 ## What the customer sees
 
@@ -38,7 +38,7 @@ Verify: with a menu published in the header of a store view (`bin/magento hryvin
 
 ## What this release does not have
 
-- **No editor, no versions page, no scheduled publish from the admin, no overview and no checks, no click totals, no suggestions.** A menu is created in the admin and published, placed and imported from the console; the engine's README says how.
+- **No versions page, no scheduled publish from the admin, no overview and no checks, no click totals, no suggestions.** A menu is created and edited in the admin and published, placed and imported from the console; the engine's README says how.
 - **A banner's picture is a file in the shop's media folder.** It does not travel in an export file; copy it to the other shop by hand.
 
 ## Configuration
@@ -102,6 +102,7 @@ Both print the menu named by `menu_code`, and only when it is live and the modul
 ```
 
 - Everything a person typed (a title, a badge, a heading) is escaped; it is text, never markup. The one value printed as it is, is a CMS block's content: it is HTML by design, the shop has already put it through the CMS filter that resolves its directives and widgets, and only someone allowed to edit CMS blocks can put anything in it.
+- Each item of the bar, each column and each block carries `data-mm-part`, the identifier of the part of the tree it was written from (the entries a category group yields share the group's), and `data-mm-key`, the key that is unique to it in the written menu. The render of a draft reads `data-mm-part` to tell the editor what was clicked.
 - A link names what it leads to in `data-mm-target` (`c<category id>` or `p<CMS page identifier>`), so the link to the page being viewed can be marked in a copy printed once for every page.
 - The classes are, for the shape of the menu: `mm` (with `mm--align-left` or `mm--align-center`, and `mm--caps`), `mm__bar`, `mm__item` (`--hl` for a highlighted item), `mm__link` (`--toggle` when the item's title is its own control, `--ext` for a link that leads outside the shop), `mm__toggle`, `mm__sr`, `mm__panel` (`--drop`, `--mega`, `--full`, `--tabs`), `mm__head`, `mm__list`, `mm__cols`, `mm__col`, `mm__tabs`, `mm__tabitem`, `mm__tab`, `mm__tabpanel`, `mm__count`, `mm__badge`, `mm__all` (`--self`), `mm__back`, `mm__more`, and `mm__burger` for the menu's own button, printed only for a theme family whose presentation brings no drawer of its own; and inside a block: `mm__block` (`--cats`, `--links`, `--banner`, `--cms`, `--filter`, `--products`), `mm__heading`, `mm__title`, `mm__links`, `mm__tiles`, `mm__swatch`, `mm__banner`, `mm__kicker`, `mm__cta`, `mm__cms`, `mm__products`, `mm__product`, `mm__card`, `mm__name`, `mm__price`. A column carries `mm-w-<n>` and `mm-w-<breakpoint>-<n>`, and a column, a block or an item carries `mm-hide-<breakpoint>`, named with the breakpoints of the store view's theme family. `mm--bar-<breakpoint>` on the `nav` names the breakpoint the bar starts at.
 - Every closed panel is `display: none`, so a picture marked for lazy loading is not requested until its panel opens and an opening moves nothing on the page.
@@ -121,6 +122,25 @@ Both print the menu named by `menu_code`, and only when it is live and the modul
 - **After the shop's encryption key is changed** (`bin/magento encryption:key:change`), the addresses on pages that were printed before it no longer verify. Flush the page cache and the block cache (`bin/magento cache:flush`) after changing the key. Until the pages are printed again, a visitor who heads for the menu finds its panels staying empty: every item's own link still leads to its page, and nothing else on the page is affected.
 - **The browser keeps the answer for five minutes** (in the tab's session storage), so a change inside a submenu can take that long to reach a visitor who already opened the menu. After five minutes, or for another customer group, the submenus are asked for again.
 - **Which way is used.** A menu whose Design names its own way uses it whatever the setting says. Otherwise the setting decides. A menu with no submenu in its bar, and a store view whose script adapter starts no script (**None**), always get the submenus with the page.
+
+## The render of a draft
+
+The admin's editor frames the storefront's own render of a menu's saved draft, so that the preview is drawn with the store view's styles and script and not copied into the admin. This package owns the route and writes the address; `hryvinskyi/magento2-mega-menu-api` publishes the contract (`Api\Preview\PreviewAddressInterface::urlOf($menuId, $storeId, $editorOrigin)`), which `Model\Render\PreviewAddress` implements, so the admin depends on the contract and never on this package.
+
+| Query member | Holds |
+|---|---|
+| `menu` | The menu's row id. |
+| `store` | The store view's id. |
+| `origin` | The origin of the page that frames the render: scheme, host and, where it is not the scheme's own, the port. |
+| `until` | The instant after which the address is not answered, in seconds since the epoch. |
+| `sig` | The signature of the four facts above. |
+
+- **The route** is `mega_menu/preview/index` (GET, frontName `mega_menu`), under the layout handle `mega_menu_preview_index` on the `empty` layout. The address also names the store view the way the platform switches store views, so the request resolves to it and the render follows it in the catalogue's names and addresses, the theme family and the script adapter.
+- **The signature is the whole permission.** It is an HMAC-SHA256 made with the installation's encryption key by `EncryptorInterface::hash()` over the four facts, compared with `hash_equals()` before anything is read. An address this installation did not sign, one whose `until` has passed, one signed for another store view and one with a malformed fact are answered with the bare 404 and no hint of which fact was wrong. An address lives 43,200 seconds (the `lifetime` argument of `PreviewAddress` in `etc/di.xml`). After `bin/magento encryption:key:change` every address written before it stops verifying, and the editor writes new ones each time its page opens.
+- **What is answered.** The menu of the draft printed by the template that prints a published menu, and nothing else around it. It is read through `DraftMenuInterface` for the plainest visit there is: no page facts and the store view's default customer group, so a rule on the customer group or the date is judged for that visit, and a rule on a fact about the page is passed over and the part is shown. Nothing is stored, no stale mark is set and no cached page is thrown away. A store view where the module is switched off answers 200 with one sentence, *The mega menu is switched off in this store view.*, marked `data-mm-preview="off"`.
+- **Nothing keeps a copy.** The blocks are not cacheable, and the answer carries `X-Robots-Tag: noindex`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store, no-cache, must-revalidate` and `Pragma: no-cache`, the 404 too.
+- **Framing.** The platform sends `X-Frame-Options: SAMEORIGIN`, so the render is framed where the admin and the storefront share an origin.
+- **What the render says to the page that frames it.** `js/preview.js` is loaded by this render alone, as a deferred external script whose attribute `data-mm-editor` carries the signed origin. It posts to `window.parent`, to that origin and to no other; a render that names no origin posts nothing. Every message is one object, `{"mega": "hryvinskyi:mega-menu-preview", "says": "partClicked" | "submenuShown", "part": <id> | null}`. `partClicked` names the `data-mm-part` of the nearest ancestor of what was clicked that carries one; the click is cancelled, so no link of the render leads anywhere, while the menu's own script still sees it and opens a submenu. `submenuShown` names the part of the innermost open item (`.mm__item[data-mm-open]`), or null when the last submenu closes. A receiver believes a message only when its origin is the one of the frame's own address, its source is that frame's window and its data has this shape.
 
 ## Caching
 
@@ -180,9 +200,9 @@ A theme family is a set of themes that share breakpoints and a way of running sc
 
 | Where | What |
 |---|---|
-| Frontend route | frontName `mega_menu`: `submenus/index` (GET). |
+| Frontend route | frontName `mega_menu`: `submenus/index` (GET) and `preview/index` (GET). |
 | Event `layout_load_before` (frontend) | `Observer\PlaceHeaderMenu`. |
-| Layout | `default.xml` (`Block\HeaderTag` in `after.body.start`), `hryvinskyi_mega_menu_header.xml` (the handle above, and `Block\Stylesheet` in `before.body.end`), `mega_menu_submenus_index.xml` (the answer's layout, and the price renderer `product.price.render.default`). |
+| Layout | `default.xml` (`Block\HeaderTag` in `after.body.start`), `hryvinskyi_mega_menu_header.xml` (the handle above, and `Block\Stylesheet` in `before.body.end`), `mega_menu_submenus_index.xml` (the answer's layout, and the price renderer `product.price.render.default`), `mega_menu_preview_index.xml` (the render of a draft: `Block\Preview` and `Block\PreviewScript`, neither cacheable). |
 | Widget | `hryvinskyi_mega_menu`, class `Block\Menu`, parameter `menu_code`. |
 | `requirejs-config.js` | The mixin `Hryvinskyi_MegaMenuFrontend/js/breadcrumbs-mixin` on `Magento_Theme/js/view/breadcrumbs`. |
 | Pool `Hryvinskyi\MegaMenu\Model\Storefront\ThemeFamilies` | Item `standard`, `sortOrder` 1000. |
@@ -192,6 +212,7 @@ A theme family is a set of themes that share breakpoints and a way of running sc
 | Pool `Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenuRenderers` | Items `dropdown`, `panel`, `tabs`. |
 | Pool `Hryvinskyi\MegaMenuFrontend\Model\Render\BlockRenderers` | Items `cats`, `links`, `filter`, `products`, `banner`, `cms`. |
 | `etc/view.xml` | The image id `hryvinskyi_mega_menu_product`. |
+| Preference | `Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface` is `Model\Render\PreviewAddress`, written with the storefront's own address builder, with the argument `lifetime` 43200. |
 
 The package registers no table, cron job, command or permission.
 
@@ -358,6 +379,7 @@ The panel itself, its control and its head are printed for every kind; the templ
 
 - **Cron must run.** A category that became empty stays in the menu, and a campaign does not switch, while cron is down.
 - **Under the built-in page cache a products block widens some cleans.** See *Caching*.
+- **The render of a draft shows the plainest visit** and frames only where the admin and the storefront share an origin (*The render of a draft*).
 - **A theme restyles through custom properties.** The markup and class names are a contract; the styles are not.
 - **Not looked at in a browser:** reduced motion, the placeholder of an empty panel, the click trigger, the menu's own burger and drawer (a family without a drawer of its own) and a menu placed by hand on a real page.
 
