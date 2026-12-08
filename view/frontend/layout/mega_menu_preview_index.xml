@@ -10,8 +10,11 @@
 The render of a menu's draft: a page of the store view with the menu in it and nothing else, so that the menu is
 drawn with the store view's own styles and opened by the store view's own script, as a visitor of it would see it.
 
-The block declares itself not cacheable, which tells the page cache to keep no copy of the page: a draft changes
+The blocks declare themselves not cacheable, which tells the page cache to keep no copy of the page: a draft changes
 while a person edits it, and a copy from a moment ago would be read as the draft.
+
+After the menu, the script that tells the screen showing this render what a person does in it. It is asked for here
+and nowhere else, so no page of the shop carries a script, a listener or an origin it has no use for.
 -->
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       layout="empty"
@@ -20,6 +23,9 @@ while a person edits it, and a copy from a moment ago would be read as the draft
         <referenceContainer name="main">
             <block class="Hryvinskyi\MegaMenuFrontend\Block\Preview"
                    name="hryvinskyi.mega_menu.preview"
+                   cacheable="false"/>
+            <block class="Hryvinskyi\MegaMenuFrontend\Block\PreviewScript"
+                   name="hryvinskyi.mega_menu.preview.script"
                    cacheable="false"/>
         </referenceContainer>
     </body>

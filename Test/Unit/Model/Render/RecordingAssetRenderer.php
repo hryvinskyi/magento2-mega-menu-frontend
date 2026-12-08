@@ -13,7 +13,8 @@ use Hryvinskyi\ThemeAssets\Api\AssetRendererInterface;
 use Magento\Framework\View\Asset\File;
 
 /**
- * A renderer of the shop's assets that prints a marker for each style it is asked for and records its render type
+ * A renderer of the shop's assets that prints a marker for each style and script it is asked for, and records how
+ * each was asked for
  */
 class RecordingAssetRenderer implements AssetRendererInterface
 {
@@ -25,6 +26,19 @@ class RecordingAssetRenderer implements AssetRendererInterface
     private array $asked = [];
 
     /**
+     * How each script was asked for, in order
+     *
+     * @var list<array{
+     *     file: string,
+     *     render: string,
+     *     load: string,
+     *     preload: bool,
+     *     attributes: array<string, string>
+     * }>
+     */
+    private array $scripts = [];
+
+    /**
      * Get the render type of each style asked for, in order
      *
      * @return list<string>
@@ -32,6 +46,22 @@ class RecordingAssetRenderer implements AssetRendererInterface
     public function asked(): array
     {
         return $this->asked;
+    }
+
+    /**
+     * Get how each script was asked for, in order
+     *
+     * @return list<array{
+     *     file: string,
+     *     render: string,
+     *     load: string,
+     *     preload: bool,
+     *     attributes: array<string, string>
+     * }>
+     */
+    public function scripts(): array
+    {
+        return $this->scripts;
     }
 
     /**
@@ -53,7 +83,15 @@ class RecordingAssetRenderer implements AssetRendererInterface
         array $params = [],
         array $options = []
     ): string {
-        throw new \LogicException('The menu renders no script here.');
+        $this->scripts[] = [
+            'file' => $fileId,
+            'render' => $renderType,
+            'load' => $loadStrategy,
+            'preload' => $preload,
+            'attributes' => $options['attributes'] ?? [],
+        ];
+
+        return '[' . $renderType . ' ' . $loadStrategy . ' ' . $fileId . ']';
     }
 
     /**

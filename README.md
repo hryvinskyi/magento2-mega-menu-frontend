@@ -139,6 +139,7 @@ All files are in `view/frontend/web/`. Sizes are as they are on disk; gzipped wi
 | `js/core.js` | 9,279 | 3,877 | The core: opens and closes the menu, loads submenus, handles the keyboard and the drawer. No dependency. |
 | `js/adapter/requirejs.js` | 2,395 | 1,254 | Starts the core through RequireJS on a theme of the standard family, drives the theme's phone drawer, and keeps the block that holds the menu readable by a screen reader while the menu is a bar. |
 | `js/breadcrumbs-mixin.js` | 2,423 | 1,279 | Fills the product page's category breadcrumbs from the menu. |
+| `js/preview.js` | 1,065 | 631 | Loaded by the render of a draft alone: it tells the screen that shows the render which part was clicked and which submenu is open, and lets no link of that render lead anywhere. No page of the shop asks for it. |
 | `css/standard/menu.css` | 41,471 | 4,103 | The full stylesheet of the standard family. |
 | `css/standard/critical-xs.css`, `-s`, `-m`, `-l`, `-xl` | 2,644 to 2,659 | 927 to 934 | The critical style for a bar that starts at that breakpoint, printed inline before the menu. |
 

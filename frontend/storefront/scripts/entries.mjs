@@ -26,6 +26,7 @@ export const OUTPUTS = Object.freeze([
     Object.freeze({ file: 'js/core.js', entry: 'src/core.ts' }),
     Object.freeze({ file: 'js/adapter/requirejs.js', entry: 'src/adapter-requirejs.ts' }),
     Object.freeze({ file: 'js/breadcrumbs-mixin.js', entry: 'src/breadcrumbs-mixin.ts' }),
+    Object.freeze({ file: 'js/preview.js', entry: 'src/preview.ts' }),
 ]);
 
 /**

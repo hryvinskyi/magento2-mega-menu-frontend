@@ -95,6 +95,22 @@ class PreviewAnswer
     }
 
     /**
+     * Get the origin of the document that shows the render, which the render tells what is done in the menu
+     *
+     * It is one of the signed facts of the address, so a render answers one origin and no other, whoever asks for
+     * it: a screen cannot be told what happened in a render it is not showing.
+     *
+     * @return string|null Null when the address names no origin, which is every address this installation did not
+     *         sign
+     */
+    public function editorOrigin(): ?string
+    {
+        $asked = $this->asked();
+
+        return $asked === null ? null : $asked[1];
+    }
+
+    /**
      * Get the view objects the templates print the draft from
      *
      * @return PrintedViews|null Null when the address names no menu, and when the menu is switched off in the

@@ -56,6 +56,16 @@ class PreviewAnswerTest extends AbstractController
     private const EDITOR = 'http://localhost';
 
     /**
+     * The script that tells the screen showing a render what was done in the menu, as a page links it
+     */
+    private const SCRIPT = '/Hryvinskyi_MegaMenuFrontend/js/preview.js';
+
+    /**
+     * The attribute that script reads the origin of that screen from
+     */
+    private const TELLS = 'data-mm-editor';
+
+    /**
      * The tables the storefront reads a menu from, and the rows that decide when it is written again
      */
     private const STORED = [
@@ -86,6 +96,8 @@ class PreviewAnswerTest extends AbstractController
                 'the address its panels would be fetched from' => false,
                 'indexed by search engines' => 'noindex',
                 'referrer told to the shop' => 'no-referrer',
+                'the script that tells the screen what was done in the menu' => true,
+                'the origin that script tells it to' => self::EDITOR,
                 'kept by the page cache' => false,
                 'the stored menus and the versions afterwards' => $stored,
                 'tags handed to the page caches' => [],
@@ -98,6 +110,8 @@ class PreviewAnswerTest extends AbstractController
                 'the address its panels would be fetched from' => str_contains($first, 'mega_menu/submenus'),
                 'indexed by search engines' => $this->answerHeader('X-Robots-Tag'),
                 'referrer told to the shop' => $this->answerHeader('Referrer-Policy'),
+                'the script that tells the screen what was done in the menu' => str_contains($first, self::SCRIPT),
+                'the origin that script tells it to' => $this->toldToTell($first),
                 'kept by the page cache' => $this->isCached($identifier),
                 'the stored menus and the versions afterwards' => $this->storedState(),
                 'tags handed to the page caches' => array_slice($events->cleanings(), $cleaned),
@@ -156,6 +170,40 @@ class PreviewAnswerTest extends AbstractController
                 'a bar rendered' => str_contains($body, 'mm__bar'),
             ]
         );
+    }
+
+    public function testNoPageOfTheShopCarriesTheScriptOfARenderOrAnOriginToTellAnythingTo(): void
+    {
+        Menus::inHeader('Preview on no page', [Menus::item('i_live', 'What is published')]);
+
+        $this->askUncached('/');
+
+        $body = $this->answerBody();
+        self::assertSame(
+            [
+                'the menu of the shop' => true,
+                'the script of a render' => false,
+                'an origin to tell anything to' => false,
+            ],
+            [
+                'the menu of the shop' => str_contains($body, 'data-mm='),
+                'the script of a render' => str_contains($body, self::SCRIPT),
+                'an origin to tell anything to' => str_contains($body, self::TELLS),
+            ]
+        );
+    }
+
+    /**
+     * The origin a render was told to tell what was done in the menu
+     *
+     * @param string $html
+     * @return string '' when the render names none
+     */
+    private function toldToTell(string $html): string
+    {
+        preg_match('#<script[^>]*\b' . self::TELLS . '="([^"]*)"#', $html, $found);
+
+        return $found[1] ?? '';
     }
 
     /**
