@@ -9,7 +9,11 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:App/etc/routes.xsd">
     <router id="standard">
-        <!-- The address a page's script asks the menu's submenus from when they are loaded when first needed -->
+        <!--
+            The addresses of this module that are not pages of the shop: the submenus a page's script asks
+            for when they are loaded when first needed, and the render of a menu's draft a screen that edits it
+            shows
+        -->
         <route id="mega_menu" frontName="mega_menu">
             <module name="Hryvinskyi_MegaMenuFrontend"/>
         </route>

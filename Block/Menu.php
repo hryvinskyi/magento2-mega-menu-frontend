@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Block;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenMenuInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\MenuPrintInterface;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\MenuState;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\MenuStateFactory;
 use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntries;
@@ -28,7 +29,7 @@ use Magento\Widget\Block\BlockInterface;
  *
  * @api
  */
-class Menu extends Template implements IdentityInterface, BlockInterface
+class Menu extends Template implements MenuPrintInterface, IdentityInterface, BlockInterface
 {
     private const MENU_CODE = 'menu_code';
 

@@ -1,0 +1,23 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuFrontend\Block\Preview;
+use Magento\Framework\Escaper;
+
+/**
+ * What the render of a draft says where the store view shows no mega menu at all
+ *
+ * The screen that asked for the render has an answer it can show as it is, and the mark on it tells that screen
+ * why the menu is missing, so nobody reads an empty box as an empty menu.
+ *
+ * @var Preview $block
+ * @var Escaper $escaper
+ */
+?>
+<p class="mm-preview__nothing" data-mm-preview="off"><?=
+    $escaper->escapeHtml(__('The mega menu is switched off in this store view.'))
+?></p>

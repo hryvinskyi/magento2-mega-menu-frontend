@@ -8,3 +8,4 @@
 "None","Ei mitään"
 "Mega Menu","Megavalikko"
 "Prints a menu where the widget is placed. The theme's own menu stays where it is.","Tulostaa valikon kohtaan, johon widget on sijoitettu. Teeman oma valikko pysyy paikallaan."
+"The mega menu is switched off in this store view.","Megavalikko on poistettu käytöstä tässä myymälänäkymässä."

@@ -5,7 +5,7 @@
  * GitHub: https://github.com/hryvinskyi
  */
 
-use Hryvinskyi\MegaMenuFrontend\Block\Menu;
+use Hryvinskyi\MegaMenuFrontend\Api\MenuPrintInterface;
 use Magento\Framework\Escaper;
 
 /**
@@ -18,7 +18,7 @@ use Magento\Framework\Escaper;
  * are printed as they are, since escaping would turn characters such as `@` and `:` into entities that an
  * attribute name does not decode. Their values are escaped.
  *
- * @var Menu $block
+ * @var MenuPrintInterface $block
  * @var Escaper $escaper
  */
 

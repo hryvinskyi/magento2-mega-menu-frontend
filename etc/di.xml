@@ -236,6 +236,31 @@
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\ViewedPage" shared="false"/>
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\AddressedPage" shared="false"/>
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenusAnswer" shared="false"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAnswer" shared="false"/>
+
+    <!--
+        The address a menu's draft is rendered at. The screen that edits a menu writes one, and this module answers
+        it, so the screen depends on the contract and never on this module: both are ways of delivering the same
+        engine, and neither may name the other.
+    -->
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAddress"/>
+    <!--
+        Written with the addresses of the storefront, and with a builder of this print's own: the screen that writes
+        one runs in the admin, where the addresses of the shop are the admin's own, and the store view the address
+        names must not become the scope of every other address that request builds.
+    -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAddress">
+        <arguments>
+            <argument name="urls" xsi:type="object">HryvinskyiMegaMenuStorefrontUrl</argument>
+            <!--
+                Half a day: longer than anyone edits one menu with the screen open, short enough that an address
+                left in a browser's history, a proxy's log or a referrer stops reading the draft the same day.
+            -->
+            <argument name="lifetime" xsi:type="number">43200</argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuStorefrontUrl" type="Magento\Framework\Url" shared="false"/>
 
     <!-- A menu block prints into the page being viewed; the answer of its submenus gives the page its address names -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\MenuState">
@@ -244,11 +269,16 @@
         </arguments>
     </type>
 
-    <!-- The layouts that are not pages, and so have no header: the submenus a page's script asks for -->
+    <!--
+        The layouts whose header shows no menu: the submenus a page's script asks for, which is no page at all, and
+        the render of a draft, which is one menu and nothing else — a header menu there would be the published menu
+        beside the draft, and finding it would write the store view's menu where it is not written yet.
+    -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Placement\HeaderMenu">
         <arguments>
             <argument name="notPages" xsi:type="array">
                 <item name="submenus" xsi:type="string">mega_menu_submenus_index</item>
+                <item name="preview" xsi:type="string">mega_menu_preview_index</item>
             </argument>
         </arguments>
     </type>
