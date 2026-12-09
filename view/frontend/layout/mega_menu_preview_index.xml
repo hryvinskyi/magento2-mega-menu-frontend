@@ -7,23 +7,34 @@
  */
 -->
 <!--
-The render of a menu's draft: a page of the store view with the menu in it and nothing else, so that the menu is
-drawn with the store view's own styles and opened by the store view's own script, as a visitor of it would see it.
+The render of a menu's draft: a page of the store view, with the store view's own header around it — its logo, its
+search, its cart — and the draft in the place that header keeps for a menu. A mega menu is read against the header
+it drops out of, so a menu drawn on a blank sheet tells a person nothing about what their visitors will see.
 
-The blocks declare themselves not cacheable, which tells the page cache to keep no copy of the page: a draft changes
-while a person edits it, and a copy from a moment ago would be read as the draft.
+The draft takes that place the way a published menu takes it, and the theme's own menu block is taken out of the
+layout: the published menu beside the draft would be read as part of the draft. A theme family whose header keeps
+its menu somewhere else puts the draft there by adding to this handle, as it adds to the handle of the published
+menu.
 
-After the menu, the script that tells the screen showing this render what a person does in it. It is asked for here
-and nowhere else, so no page of the shop carries a script, a listener or an origin it has no use for.
+The two blocks of the render declare themselves not cacheable, and one such block keeps the whole page out of the
+page cache however many blocks of the shop's own page ask to be kept: a draft changes while a person edits it, and
+a copy from a moment ago would be read as the draft.
+
+After the page, the script that tells the screen showing this render what a person does in the menu. It is asked
+for here and nowhere else, so no page of the shop carries a script, a listener or an origin it has no use for.
 -->
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-      layout="empty"
+      layout="1column"
       xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
-        <referenceContainer name="main">
+        <referenceBlock name="catalog.topnav" remove="true"/>
+        <referenceBlock name="store.menu">
             <block class="Hryvinskyi\MegaMenuFrontend\Block\Preview"
                    name="hryvinskyi.mega_menu.preview"
-                   cacheable="false"/>
+                   cacheable="false"
+                   before="-"/>
+        </referenceBlock>
+        <referenceContainer name="before.body.end">
             <block class="Hryvinskyi\MegaMenuFrontend\Block\PreviewScript"
                    name="hryvinskyi.mega_menu.preview.script"
                    cacheable="false"/>

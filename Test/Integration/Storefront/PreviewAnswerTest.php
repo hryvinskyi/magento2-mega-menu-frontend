@@ -11,17 +11,15 @@ namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Storefront;
 
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\RecordingEventManager;
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
-use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
-use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
-use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
-use Hryvinskyi\MegaMenuApi\Api\Version\VersionEditingInterface;
 use Hryvinskyi\MegaMenuFrontend\Block\Preview;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\AskedAddresses;
+use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\DraftedMenus;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PublishedMenus as Menus;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Event\ManagerInterface;
 use Magento\Framework\View\LayoutFactory;
+use Magento\Framework\View\LayoutInterface;
 use Magento\Store\Model\ScopeInterface;
 use Magento\TestFramework\Fixture\AppArea;
 use Magento\TestFramework\Fixture\AppIsolation;
@@ -47,8 +45,7 @@ use Magento\TestFramework\TestCase\AbstractController;
 class PreviewAnswerTest extends AbstractController
 {
     use AskedAddresses;
-
-    private const ACTOR = 'admin';
+    use DraftedMenus;
 
     /**
      * The origin of the document that shows the preview
@@ -80,7 +77,7 @@ class PreviewAnswerTest extends AbstractController
         $events = $this->recordedEvents();
         $menu = Menus::inHeader('Preview menu', [Menus::item('i_live', 'What is published')]);
         $this->draftOf($menu, [Menus::panel(Menus::item('i_draft', 'What is drafted'))]);
-        $address = $this->previewOf($menu);
+        $address = $this->previewOf($menu, self::EDITOR);
         $stored = $this->storedState();
         $cleaned = count($events->cleanings());
 
@@ -98,6 +95,7 @@ class PreviewAnswerTest extends AbstractController
                 'referrer told to the shop' => 'no-referrer',
                 'the script that tells the screen what was done in the menu' => true,
                 'the origin that script tells it to' => self::EDITOR,
+                'a page the page cache is told it may keep' => false,
                 'kept by the page cache' => false,
                 'the stored menus and the versions afterwards' => $stored,
                 'tags handed to the page caches' => [],
@@ -112,6 +110,7 @@ class PreviewAnswerTest extends AbstractController
                 'referrer told to the shop' => $this->answerHeader('Referrer-Policy'),
                 'the script that tells the screen what was done in the menu' => str_contains($first, self::SCRIPT),
                 'the origin that script tells it to' => $this->toldToTell($first),
+                'a page the page cache is told it may keep' => Menus::get(LayoutInterface::class)->isCacheable(),
                 'kept by the page cache' => $this->isCached($identifier),
                 'the stored menus and the versions afterwards' => $this->storedState(),
                 'tags handed to the page caches' => array_slice($events->cleanings(), $cleaned),
@@ -123,7 +122,7 @@ class PreviewAnswerTest extends AbstractController
     {
         $menu = Menus::inHeader('Preview again', [Menus::item('i_live', 'What is published')]);
         $this->draftOf($menu, [Menus::item('i_draft', 'The first title')]);
-        $this->asked($this->previewOf($menu));
+        $this->asked($this->previewOf($menu, self::EDITOR));
         $before = $this->rendered();
         $this->draftOf($menu, [Menus::item('i_draft', 'The second title')]);
 
@@ -140,7 +139,7 @@ class PreviewAnswerTest extends AbstractController
         $menu = Menus::inHeader('Preview forged', [Menus::item('i_live', 'What is published')]);
         $this->draftOf($menu, [Menus::item('i_draft', 'What is drafted')]);
 
-        $identifier = $this->askUncached($this->altered($this->previewOf($menu)));
+        $identifier = $this->askUncached($this->altered($this->previewOf($menu, self::EDITOR)));
 
         self::assertSame(
             ['status' => 404, 'a menu rendered' => false, 'a body at all' => '', 'kept by the page cache' => false],
@@ -159,7 +158,7 @@ class PreviewAnswerTest extends AbstractController
         $menu = Menus::inHeader('Preview switched off', [Menus::item('i_live', 'What is published')]);
         $this->draftOf($menu, [Menus::item('i_draft', 'What is drafted')]);
 
-        $this->askUncached($this->previewOf($menu));
+        $this->askUncached($this->previewOf($menu, self::EDITOR));
 
         $body = $this->answerBody();
         self::assertSame(
@@ -207,22 +206,6 @@ class PreviewAnswerTest extends AbstractController
     }
 
     /**
-     * Replace the tree of a menu's draft
-     *
-     * @param MenuInterface $menu
-     * @param list<array<string, mixed>> $items The bar's items, as the stored tree holds them
-     * @return void
-     */
-    private function draftOf(MenuInterface $menu, array $items): void
-    {
-        Menus::get(VersionEditingInterface::class)->saveDraft(
-            $menu->getId(),
-            Menus::get(TreeParserInterface::class)->parse((string)json_encode(['v' => 1, 'kids' => $items])),
-            self::ACTOR
-        );
-    }
-
-    /**
      * Put the facts of an address into the request in progress, as a browser asking for it does
      */
     private function asked(string $url): void
@@ -255,15 +238,6 @@ class PreviewAnswerTest extends AbstractController
         preg_match('#<span class="mm__link">([^<]*)#', $html, $found);
 
         return $found[1] ?? '';
-    }
-
-    /**
-     * The address the editor of a menu shows its preview at, signed as the editor's page signs it
-     */
-    private function previewOf(MenuInterface $menu): string
-    {
-        return Menus::get(PreviewAddressInterface::class)
-            ->urlOf($menu->getId(), Menus::STORE_VIEW, self::EDITOR);
     }
 
     /**

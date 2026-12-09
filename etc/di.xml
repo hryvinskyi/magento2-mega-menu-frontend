@@ -270,9 +270,10 @@
     </type>
 
     <!--
-        The layouts whose header shows no menu: the submenus a page's script asks for, which is no page at all, and
-        the render of a draft, which is one menu and nothing else — a header menu there would be the published menu
-        beside the draft, and finding it would write the store view's menu where it is not written yet.
+        The layouts the header's published menu is not placed in: the submenus a page's script asks for, which is no
+        page at all, and the render of a draft, which is a page of the shop whose header shows the draft instead —
+        the published menu there would be read as part of the draft, and finding it would write the store view's menu
+        where it is not written yet. The render's own layout puts the draft in the header's place.
     -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Placement\HeaderMenu">
         <arguments>
