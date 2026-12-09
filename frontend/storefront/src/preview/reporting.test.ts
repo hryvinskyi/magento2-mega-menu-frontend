@@ -8,8 +8,9 @@
  * What the render of a draft tells the screen that shows it, in a browser's document: which part of the menu a
  * person reached for, which submenu the menu is showing, and the one origin every message goes to.
  *
- * The render is a menu to be worked on rather than a shop to be walked, so nothing in it leads anywhere; the menu's
- * own script goes on seeing every click, so a submenu still opens.
+ * The render is a menu to be worked on rather than a shop to be walked, so nothing in it leads anywhere: neither the
+ * menu's own links nor the addresses of the shop's header around it. A click that would lead nowhere is left exactly
+ * as it was, and the menu's own script goes on seeing every click, so a submenu still opens.
  */
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
@@ -39,6 +40,8 @@ interface Render {
     readonly seenByTheMenu: readonly string[];
     /** Clicks what the selector matches; answers whether the browser would still do what the click asks. */
     click(selector: string): boolean;
+    /** Sends the form the selector matches, as the browser sends one; answers whether the browser would send it. */
+    sends(selector: string): boolean;
     /** The menu's script opens the submenu of a part, or closes it, as it marks one open. */
     opens(part: string, open: boolean): Promise<void>;
 }
@@ -75,6 +78,16 @@ const settled = async (): Promise<void> => {
     });
 };
 
+/** The shop's own header around the draft, with the addresses a page of the shop carries: a logo and a search. */
+const HEADER = `
+      <header class="shop">
+        <a class="shop__logo" href="/">The shop</a>
+        <form class="shop__search" action="/search/result/" method="get">
+          <input type="search" name="q" value="bags">
+          <button type="submit">Search</button>
+        </form>
+      </header>`;
+
 /**
  * A browser page holding the render of a draft, reporting to the screen whose origin the render names; a render
  * told no origin names none.
@@ -82,7 +95,7 @@ const settled = async (): Promise<void> => {
 function rendered(origin: string = EDITOR): Render {
     GlobalRegistrator.register({ url: 'https://shop.test/mega_menu/preview/index/', width: 1280, height: 800 });
     document.body.innerHTML = `
-      <p id="beside">Not the menu at all</p>
+      ${HEADER}
       <nav class="mm mm--bar" aria-label="Main menu" data-mm="main-menu" data-mm-trigger="hover">
         <ul class="mm__bar">
           <li class="mm__item" data-mm-part="i_bags" data-mm-key="k_bags">
@@ -107,6 +120,8 @@ function rendered(origin: string = EDITOR): Render {
         seenByTheMenu,
         click: (selector: string): boolean =>
             element(selector).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })),
+        sends: (selector: string): boolean =>
+            element(selector).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })),
         async opens(part: string, open: boolean): Promise<void> {
             const item = element(`[data-mm-part="${part}"]`);
             if (open) {
@@ -175,21 +190,30 @@ describe('a click in the render', () => {
         assert.deepEqual(preview.seenByTheMenu, ['mm__link']);
     });
 
-    it('tells nothing when it is in no part of the menu, and still opens nothing', () => {
+    it('tells nothing when it is in no part of the menu, and is left to run', () => {
         const preview = rendered();
 
         const done = preview.click('.mm__bar');
 
         assert.deepEqual(preview.told, []);
-        assert.equal(done, false);
+        assert.equal(done, true, 'a click that leads nowhere is left to do what it would do, so a menu or a header '
+            + 'that opens on what the browser does with a click still opens');
     });
 
-    it('is none of the render’s business outside the menu', () => {
+    it('is none of the render’s business outside the menu, and leads nowhere all the same', () => {
         const preview = rendered();
 
-        const done = preview.click('#beside');
+        const done = preview.click('.shop__logo');
 
         assert.deepEqual(preview.told, []);
-        assert.equal(done, true);
+        assert.equal(done, false, 'the frame keeps the render instead of loading the page the logo addresses');
+    });
+
+    it('does not send the shop’s search form', () => {
+        const preview = rendered();
+
+        const sent = preview.sends('.shop__search');
+
+        assert.equal(sent, false, 'the frame keeps the render instead of loading a page of results');
     });
 });

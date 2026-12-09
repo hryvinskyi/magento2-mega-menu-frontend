@@ -5,12 +5,19 @@
  */
 
 /**
- * The render of a draft telling the screen that shows it what a person does in the menu.
+ * The render of a draft telling the screen that shows it what a person does in the menu, and keeping the render
+ * where it is.
  *
  * The part is the nearest ancestor of what was clicked that the server marked with one, so a click on a link, on a
- * tab or on a picture inside a block each name the part they stand in. A click in the menu never does what it would
- * do in a shop: this is a menu to be worked on, not one to be walked, and following a link would take the render
- * away. The menu's own script still sees every click, so a submenu still opens.
+ * tab or on a picture inside a block each name the part they stand in. Only what happens in a menu reaches the
+ * screen, and reporting it leaves the click itself alone: what a click would otherwise do is the concern below.
+ *
+ * Nothing in the render leads anywhere. The draft stands in the shop's own header, so the render carries the shop's
+ * own addresses — a logo, a search, a cart — beside the menu's own, and loading any of them into the frame would
+ * leave the person looking at a page of the shop in place of the menu they were working on. Only what would travel
+ * is stopped: a link with an address, and a form being sent. Everything else is left to happen, because a click
+ * that leads nowhere costs the render nothing and the page may need it — a menu or a header that opens on what the
+ * browser does with a click goes on opening, and an open submenu is one of the two things the render reports.
  *
  * Which submenu is open is read from the mark the menu's script writes on an open item, and the innermost open item
  * is the one a person is looking at. The render says so each time that changes, and says it shows none when the last
@@ -38,6 +45,9 @@ const MENU = 'nav[data-mm]';
 const PART = '[data-mm-part]';
 const PART_NAME = 'data-mm-part';
 
+/** A link that carries an address, which is what a click on it would take the browser to. */
+const ADDRESS = 'a[href]';
+
 /** An item whose submenu is open, as the menu's script marks it. */
 const OPEN_ITEM = '.mm__item[data-mm-open]';
 const OPEN_NAME = 'data-mm-open';
@@ -59,18 +69,33 @@ function shownPart(page: Document): string | null {
 /** What the render says, once it knows whom to say it to. */
 type Telling = (message: PreviewMessage) => void;
 
-/** Every click in a menu of the page: it names the part it was in, and it opens nothing. */
+/** Every click in a menu of the page: it names the part it was in. */
 function reportClicks(page: Document, tell: Telling): void {
     page.addEventListener('click', (event) => {
         const clicked = event.target instanceof Element ? event.target : null;
         if (clicked === null || clicked.closest(MENU) === null) {
             return;
         }
-        event.preventDefault();
         const part = named(clicked.closest(PART));
         if (part !== null) {
             tell(partClicked(part));
         }
+    });
+}
+
+/**
+ * Keeps the render where it is: a click that would travel to an address of the shop travels nowhere, and neither
+ * does a form. A click on anything else is left exactly as it was, and every listener of the page still hears it —
+ * refusing what a click would do is not refusing the click.
+ */
+function preventTravel(page: Document): void {
+    page.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest(ADDRESS) !== null) {
+            event.preventDefault();
+        }
+    });
+    page.addEventListener('submit', (event) => {
+        event.preventDefault();
     });
 }
 
@@ -89,7 +114,11 @@ function reportOpenSubmenus(page: Document, tell: Telling): void {
     }
 }
 
-/** Starts telling `editor` what is done in the menus of `page`; a page naming no origin is left alone. */
+/**
+ * Starts telling `editor` what is done in the menus of `page`, and keeping `page` where it is; a page naming no
+ * origin is left alone, in both respects: a page that does not say which screen shows it is no render of a draft,
+ * and its links are its own business.
+ */
 export function startReporting(page: Document, editor: MessageTarget): void {
     const origin = page.querySelector(`script[${EDITOR_ORIGIN}]`)?.getAttribute(EDITOR_ORIGIN) ?? '';
     if (origin === '') {
@@ -98,4 +127,5 @@ export function startReporting(page: Document, editor: MessageTarget): void {
     const tell: Telling = (message: PreviewMessage): void => editor.postMessage(message, origin);
     reportClicks(page, tell);
     reportOpenSubmenus(page, tell);
+    preventTravel(page);
 }
