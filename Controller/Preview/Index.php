@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Controller\Preview;
 
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAnswer;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewedPageInterface;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
@@ -22,11 +23,12 @@ use Magento\Framework\Controller\ResultInterface;
  * over, is not found — with no message and no hint which of its facts was wrong, so that nothing about them can be
  * learnt by asking.
  *
- * What is answered is a page of the storefront with the menu in it and nothing else around it. No copy of it is
- * kept, by this shop or by anything in front of it: a draft changes while a person edits it, so a copy from a
- * moment ago would be read as the draft. Search engines are told not to index it and the shop is not told which
- * page the person came from: the address of the render is the only permission it has, and a referrer would hand it
- * to whoever is linked next.
+ * What is answered is a whole page of the storefront, with the draft in the place that page's header keeps for a
+ * menu: a menu is read against the page it stands in. Which page is drawn around it is not this route's question —
+ * it is asked of the page the draft is shown in, and answered there. No copy of the answer is kept, by this shop or
+ * by anything in front of it: a draft changes while a person edits it, so a copy from a moment ago would be read as
+ * the draft. Search engines are told not to index it and the shop is not told which page the person came from: the
+ * address of the render is the only permission it has, and a referrer would hand it to whoever is linked next.
  */
 class Index implements HttpGetActionInterface
 {
@@ -43,10 +45,12 @@ class Index implements HttpGetActionInterface
     /**
      * @param ResultFactory $results
      * @param PreviewAnswer $answer
+     * @param PreviewedPageInterface $page
      */
     public function __construct(
         private readonly ResultFactory $results,
-        private readonly PreviewAnswer $answer
+        private readonly PreviewAnswer $answer,
+        private readonly PreviewedPageInterface $page
     ) {
     }
 
@@ -62,7 +66,7 @@ class Index implements HttpGetActionInterface
                 ->setHttpResponseCode(self::NOT_FOUND);
         }
 
-        return $this->ofTheEditorAlone($this->results->create(ResultFactory::TYPE_PAGE));
+        return $this->ofTheEditorAlone($this->page->pageOf($this));
     }
 
     /**

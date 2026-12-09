@@ -237,6 +237,16 @@
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\AddressedPage" shared="false"/>
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenusAnswer" shared="false"/>
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAnswer" shared="false"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewedHomePage" shared="false"/>
+
+    <!--
+        The page a menu's draft is shown in: the page the store view calls home, which is the one every visitor of
+        it reaches first and therefore the one a person judging a menu wants to see it on. A render of another page
+        of the shop is another answer to this question, and the route that reads the address does not change to
+        learn of it.
+    -->
+    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewedPageInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewedHomePage"/>
 
     <!--
         The address a menu's draft is rendered at. The screen that edits a menu writes one, and this module answers

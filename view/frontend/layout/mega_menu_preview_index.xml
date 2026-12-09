@@ -11,6 +11,10 @@ The render of a menu's draft: a page of the store view, with the store view's ow
 search, its cart — and the draft in the place that header keeps for a menu. A mega menu is read against the header
 it drops out of, so a menu drawn on a blank sheet tells a person nothing about what their visitors will see.
 
+What stands between that header and the footer is the page the store view calls home, which the render asks the
+shop's own page building for; the handles of that page join these. The page layout named here is what a store view
+whose home page names none of its own is drawn with.
+
 The draft takes that place the way a published menu takes it, and the theme's own menu block is taken out of the
 layout: the published menu beside the draft would be read as part of the draft. A theme family whose header keeps
 its menu somewhere else puts the draft there by adding to this handle, as it adds to the handle of the published
