@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture;
 
 use Laminas\Http\Header\HeaderInterface;
+use Magento\Framework\App\FrontControllerInterface;
 use Magento\Framework\App\PageCache\Identifier as PageIdentifier;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\Response\Http as HttpResponse;
@@ -34,6 +35,47 @@ trait AskedAddresses
      */
     private function askUncached(string $url, string $method = 'GET'): string
     {
+        $uri = $this->requestTo($url, $method);
+        $identifier = PublishedMenus::get(PageIdentifier::class)->getValue();
+        PublishedMenus::get(FullPageCache::class)->remove($identifier);
+        $this->dispatch($uri);
+
+        return $identifier;
+    }
+
+    /**
+     * Ask the application for an address and let its page cache answer when it holds a copy
+     *
+     * The page cache answers a copy with a response of its own, not with the one the application holds, so the answer
+     * is taken from what is sent.
+     *
+     * @param string $url The address as a page names it, absolute or from the root
+     * @return HttpResponse The answer, as it was sent
+     */
+    private function askAgain(string $url): HttpResponse
+    {
+        $this->requestTo($url, 'GET');
+        $answer = PublishedMenus::get(FrontControllerInterface::class)->dispatch($this->getRequest());
+        Assert::assertInstanceOf(HttpResponse::class, $answer);
+        ob_start();
+        try {
+            $answer->sendResponse();
+        } finally {
+            ob_end_clean();
+        }
+
+        return $answer;
+    }
+
+    /**
+     * Give the application's request the whole address
+     *
+     * @param string $url The address as a page names it, absolute or from the root
+     * @param string $method
+     * @return string The address from the root
+     */
+    private function requestTo(string $url, string $method): string
+    {
         $request = $this->getRequest();
         Assert::assertInstanceOf(HttpRequest::class, $request);
         $path = (string)preg_replace('#^/index\.php#', '', (string)parse_url($url, PHP_URL_PATH));
@@ -42,11 +84,8 @@ trait AskedAddresses
         $request->setMethod($method);
         $request->setUri('http://localhost' . $uri);
         $request->setRequestUri($uri);
-        $identifier = PublishedMenus::get(PageIdentifier::class)->getValue();
-        PublishedMenus::get(FullPageCache::class)->remove($identifier);
-        $this->dispatch($uri);
 
-        return $identifier;
+        return $uri;
     }
 
     /**
@@ -76,7 +115,17 @@ trait AskedAddresses
      */
     private function answerHeader(string $name): string
     {
-        $header = $this->answer()->getHeader($name);
+        return $this->headerOf($this->answer(), $name);
+    }
+
+    /**
+     * @param HttpResponse $answer
+     * @param string $name
+     * @return string '' when the answer has no such header
+     */
+    private function headerOf(HttpResponse $answer, string $name): string
+    {
+        $header = $answer->getHeader($name);
 
         return $header instanceof HeaderInterface ? (string)$header->getFieldValue() : '';
     }

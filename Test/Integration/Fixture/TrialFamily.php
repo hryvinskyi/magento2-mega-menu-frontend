@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture;
 
+use Hryvinskyi\MegaMenu\Test\Integration\Fixture\BarTypeFake;
+use Hryvinskyi\MegaMenuApi\Api\Data\Storefront\BarTypeInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamilyInterface;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\FamilyPresentations;
@@ -114,8 +116,32 @@ class TrialFamily implements ThemeFamilyInterface
     /**
      * @inheritDoc
      */
+    public function describeBreakpoints(string $storeViews, string $breakpoints): string
+    {
+        return sprintf('%s: %s; a bar from %s.', $storeViews, $breakpoints, $this->barFrom);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getDefaultAdapter(): string
     {
         return '';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getColours(): array
+    {
+        return ['ink' => '#333333', 'bar' => '#ffffff', 'panel' => '#ffffff', 'soft' => '#6d6d6d', 'accent' => '#c4281c'];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getBarType(): BarTypeInterface
+    {
+        return new BarTypeFake();
     }
 }

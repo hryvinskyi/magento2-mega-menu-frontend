@@ -11,19 +11,32 @@
  * What an adapter that starts the core may use:
  * - `start(nav, hooks)` returns `{ stop, setDrawer }`; `stop()` removes every listener and timer, cancels a request
  *   in flight and takes the ready mark back;
- * - `setDrawer(open)` tells the core that the theme's own drawer, holding the menu, opened or closed;
+ * - `setDrawer(open)` opens or closes the drawer without moving the focus, as does the event `mm:drawer` on the `nav`
+ *   with a boolean `detail`;
+ * - `hooks.drawer` names the drawer of a theme that keeps the menu among sections of its own; without it the drawer is
+ *   the element `.mm-drawer` around the menu, or the `nav`;
  * - the hook `submenusInserted(panels)` is told of the panels filled by submenus that arrived after the page;
+ * - the hook `submenuOpened(submenu)` is told of each submenu a person opens, once it is shown;
+ * - the hooks `watchCart` and `search` give the bottom bar the shop's private cart data and its search field;
  * - any script may dispatch the event `mm:load` on the `nav` to have those submenus asked for now, and listen for
- *   `mm:loaded` on it, whose `detail.panels` are the panels filled.
+ *   `mm:loaded` on it, whose `detail.panels` are the panels filled;
+ * - the `nav` tells `mm:screen`, which bubbles, once the menu has become a bar (`detail` true) or a drawer (false).
  */
 import { createMenu } from './application/menu.ts';
 import type { MenuHooks } from './application/ports.ts';
 import { browserScheduler } from './adapters/browser-scheduler.ts';
-import { listen, LOADED_EVENT } from './adapters/dom-events.ts';
+import { listenForClicks } from './adapters/clicks.ts';
+import { connectBottomBar } from './adapters/dom-bottom-bar.ts';
+import type { BottomBarHooks } from './adapters/dom-bottom-bar.ts';
+import { domDrawer } from './adapters/dom-drawer.ts';
+import type { ThemeDrawer } from './adapters/dom-drawer.ts';
+import { listen, LOADED_EVENT, SCREEN_EVENT } from './adapters/dom-events.ts';
 import { openAtStart } from './adapters/dom-parts.ts';
 import { domView } from './adapters/dom-view.ts';
 import { fetchSource } from './adapters/fetch-source.ts';
 import { mediaScreen } from './adapters/media-screen.ts';
+import { reportOpenings } from './adapters/openings.ts';
+import { followMenu } from './adapters/replacements.ts';
 import { ofPageOrigin } from './adapters/same-origin.ts';
 import { sessionStore } from './adapters/session-store.ts';
 import { parseConfig, parsePhoneBehaviour, parseTrigger } from './domain/config.ts';
@@ -35,7 +48,17 @@ export interface MenuHandle {
 
 const nothing = (): void => undefined;
 
-export function start(nav: HTMLElement, hooks: MenuHooks<HTMLElement> = {}): MenuHandle {
+export interface StartHooks extends MenuHooks<HTMLElement>, BottomBarHooks {
+    /** A host that owns replacement starts each nav itself, along with its other bindings. */
+    readonly managesReplacement?: boolean;
+    readonly drawer?: ThemeDrawer;
+}
+
+export function start(nav: HTMLElement, hooks: StartHooks = {}): MenuHandle {
+    return hooks.managesReplacement ? mount(nav, hooks) : followMenu(nav, (current) => mount(current, hooks));
+}
+
+function mount(nav: HTMLElement, hooks: StartHooks): MenuHandle {
     const window = nav.ownerDocument.defaultView;
     if (window === null) {
         return { stop: nothing, setDrawer: nothing };
@@ -43,9 +66,11 @@ export function start(nav: HTMLElement, hooks: MenuHooks<HTMLElement> = {}): Men
     const config = parseConfig(nav.querySelector('script[data-mm-config]')?.textContent);
     const trigger = parseTrigger(nav.dataset['mmTrigger']);
     const screen = mediaScreen(window, config.barFrom);
+    const drawer = domDrawer(nav, hooks.drawer);
+    const openings = reportOpenings(nav, window, screen.isBar);
     const menu = createMenu<HTMLElement>(
         {
-            view: domView(nav),
+            view: domView(nav, drawer),
             scheduler: browserScheduler(window),
             source: fetchSource(window),
             store: sessionStore(window),
@@ -55,6 +80,10 @@ export function start(nav: HTMLElement, hooks: MenuHooks<HTMLElement> = {}): Men
                     hooks.submenusInserted?.(panels);
                     nav.dispatchEvent(new window.CustomEvent(LOADED_EVENT, { detail: { panels } }));
                 },
+                submenuOpened(submenu) {
+                    openings.opened(submenu);
+                    hooks.submenuOpened?.(submenu);
+                },
             },
         },
         {
@@ -62,19 +91,29 @@ export function start(nav: HTMLElement, hooks: MenuHooks<HTMLElement> = {}): Men
             phone: parsePhoneBehaviour(nav.dataset['mmMobile']),
             hoverDelay: config.hoverDelay,
             submenus: ofPageOrigin(config.submenus, window.location.href),
-            ownDrawer: nav.querySelector('.mm__burger') !== null,
         },
         { isBar: screen.isBar(), initiallyOpen: openAtStart(nav, trigger === 'hover') },
     );
-    const unlisten = listen(nav, menu);
-    const unwatch = screen.watch((isBar) => menu.screen(isBar));
+    const unlisten = listen(nav, menu, drawer.holdsFocus);
+    const unlistenDrawer = drawer.listen(menu);
+    const disconnectBottomBar = connectBottomBar(nav, menu, hooks);
+    const stopClicks = listenForClicks(nav, window, screen.isBar, openings.followed);
+    const unwatch = screen.watch((isBar) => {
+        menu.screen(isBar);
+        nav.dispatchEvent(new window.CustomEvent(SCREEN_EVENT, { detail: isBar, bubbles: true }));
+    });
     nav.setAttribute('data-mm-ready', '');
 
     return {
         stop() {
+            openings.stop();
             unlisten();
+            unlistenDrawer();
+            disconnectBottomBar();
+            stopClicks();
             unwatch();
             menu.stop();
+            drawer.stop();
             nav.removeAttribute('data-mm-ready');
         },
         setDrawer: (open) => menu.setDrawer(open),

@@ -11,10 +11,10 @@ use Hryvinskyi\MegaMenuFrontend\ViewModel\Block\ProductsRenderer;
 use Magento\Framework\Escaper;
 
 /**
- * Product cards: the heading, then each product's picture and name as a link to it with its price beside, then
- * "All ‹name›" of the tab's category with its count
+ * Product cards: the heading, then each product's picture and name as a link to it, with its colours and its price
+ * below, then "All ‹name›" of the tab's category with its count
  *
- * Nothing is printed when none of the products can still be shown.
+ * When there is no product to show, the block says so in the place of the cards.
  *
  * @var BlockViewInterface $view
  * @var WrittenBlockInterface $part
@@ -23,31 +23,36 @@ use Magento\Framework\Escaper;
  */
 
 $products = $renderer->getProducts($part, $view);
-if ($products === []) {
-    return;
-}
 $all = $part->getAll();
 $allLink = $all?->getLink();
 ?>
 <?php if ($part->getTitle() !== ''): ?>
     <p class="mm__title"><?= $escaper->escapeHtml($part->getTitle()) ?></p>
 <?php endif; ?>
+<?php if ($products === []): ?>
+    <p class="mm__none"><?= $escaper->escapeHtml(__('Nothing to show here yet.')) ?></p>
+<?php else: ?>
 <ul class="mm__products">
     <?php foreach ($products as $product): ?>
+        <?php $colours = $renderer->getColours($product, $part, $view); ?>
         <li class="mm__product">
             <a class="mm__card" href="<?= $escaper->escapeUrl((string)$product->getProductUrl()) ?>"
+               data-mm-link="<?= $escaper->escapeHtmlAttr($part->getKey() . ':p' . (int)$product->getId()) ?>"
             ><?= /* @noEscape */ $view->renderPicture($renderer->getPicture($product, $view)) ?>
                 <span class="mm__name"><?= $escaper->escapeHtml((string)$product->getName()) ?></span></a>
-            <div class="mm__price"><?= /* @noEscape */ $renderer->getPrice($product, $part, $view) ?></div>
+            <div class="mm__price"><?php if ($colours !== ''): ?>
+                <span class="mm__colours"><?= $escaper->escapeHtml($colours) ?></span> · <?php endif; ?><?=
+                /* @noEscape */ $renderer->getPrice($product, $part, $view) ?></div>
         </li>
     <?php endforeach; ?>
 </ul>
+<?php endif; ?>
 <?php if ($all !== null && $allLink !== null): ?>
-    <a class="mm__more"
+    <a class="<?= $escaper->escapeHtmlAttr($view->getAllClasses($allLink)) ?>"
        href="<?= $escaper->escapeUrl($allLink->getUrl()) ?>"
+       data-mm-link="<?= $escaper->escapeHtmlAttr($all->getKey()) ?>"
         <?php if ($allLink->getTarget() !== ''): ?>
             data-mm-target="<?= $escaper->escapeHtmlAttr($allLink->getTarget()) ?>"
         <?php endif; ?>
-    ><?= $escaper->escapeHtml($view->getAllText($all)) ?><?php if ($all->getCount() !== null): ?>
-        <span class="mm__count"><?= $escaper->escapeHtml((string)$all->getCount()) ?></span><?php endif; ?></a>
+    ><?= $escaper->escapeHtml($view->getAllText($all)) ?></a>
 <?php endif; ?>

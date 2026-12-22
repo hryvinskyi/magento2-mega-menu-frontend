@@ -83,6 +83,7 @@ class MenuState
      * @param PrintedViewsFactory $viewsFactory
      * @param PrintedPageInterface $page The page the menu is printed for
      * @param SubmenusKey $submenusKey
+     * @param ClickConfig $clicks
      * @param string $menuCode The identifier of a menu placed by hand; '' for the header's menu
      * @param string $blockName The name of the block that prints the menu, or of the print whose submenus are
      *                          answered
@@ -101,6 +102,7 @@ class MenuState
         private readonly PrintedViewsFactory $viewsFactory,
         private readonly PrintedPageInterface $page,
         private readonly SubmenusKey $submenusKey,
+        private readonly ClickConfig $clicks,
         private readonly string $menuCode = '',
         private readonly string $blockName = ''
     ) {
@@ -149,6 +151,8 @@ class MenuState
                 'submenusUrl' => $address,
                 'submenusKey' => $address === '' ? '' : $this->submenusKey(),
                 'linksStylesheet' => $this->menuCode !== '',
+                'inHeader' => $this->menuCode === '',
+                'customerGroupId' => $this->request->customerGroupId(),
             ]);
         }
 
@@ -177,7 +181,7 @@ class MenuState
             return [];
         }
 
-        return $this->cacheKey->of(
+        $key = $this->cacheKey->of(
             $head,
             $this->variant,
             $this->request->theme(),
@@ -185,6 +189,9 @@ class MenuState
             $this->idSuffix(),
             $this->submenusAddress() !== ''
         );
+        $key[] = $this->clicks->cacheKey($head->getStoreId());
+
+        return $key;
     }
 
     /**

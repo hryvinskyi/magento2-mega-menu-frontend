@@ -16,7 +16,11 @@ use Magento\Framework\Escaper;
  * which reads "Show …" or "Hide …" to a screen reader. When they open on click the title itself is the control,
  * and the link to the entry's target is the "All …" link at the head of its panel. A link names what it leads to
  * in `data-mm-target`, so the link to the page being viewed can be marked in a copy printed once for every page.
- * When the page asks for the submenus apart, the panel is printed empty and marked so, for its script to fill.
+ * When the page asks for the submenus apart, the panel is printed with its head only and marked as empty, for the
+ * page's script to fill; a visitor whose browser runs no script, or gets no answer, finds there the way back and the
+ * link to the entry's target.
+ * A panel wider than a list of links is a region of the page named after the entry.
+ * The entry's icon or picture stands first in its title, before or above the words as its design places it.
  *
  * @var MenuEntries $view
  * @var WrittenEntryInterface $entry
@@ -26,29 +30,35 @@ use Magento\Framework\Escaper;
 $link = $entry->getLink();
 $submenu = $entry->getSubmenu();
 $badge = $entry->getBadge();
+$beside = $view->renderBeside($entry);
+$panelLabel = $view->getPanelLabel($entry);
 ?>
 <li class="<?= $escaper->escapeHtmlAttr($view->getItemClasses($entry)) ?>"
     data-mm-part="<?= $escaper->escapeHtmlAttr($entry->getPartId()) ?>"
     data-mm-key="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>">
     <?php if ($submenu !== null && $view->opensOnClick()): ?>
-        <button type="button" class="mm__link mm__link--toggle" aria-expanded="false"
+        <button type="button"
+                class="<?= $escaper->escapeHtmlAttr($view->getTitleClasses($entry, null)) ?> mm__link--toggle"
+                aria-expanded="false"
                 aria-controls="<?= $escaper->escapeHtmlAttr($view->getPanelId($entry)) ?>"
-        ><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
+        ><?= /* @noEscape */ $beside ?><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
             <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?></button>
     <?php else: ?>
         <?php if ($link === null): ?>
-            <span class="mm__link"><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
+            <span class="<?= $escaper->escapeHtmlAttr($view->getTitleClasses($entry, null)) ?>"><?=
+                /* @noEscape */ $beside ?><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
                 <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?></span>
         <?php else: ?>
-            <a class="<?= $escaper->escapeHtmlAttr($view->getLinkClasses($link)) ?>"
+            <a class="<?= $escaper->escapeHtmlAttr($view->getTitleClasses($entry, $link)) ?>"
                href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+               data-mm-link="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>"
                 <?php if ($link->getTarget() !== ''): ?>
                     data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
                 <?php endif; ?>
                 <?php if ($link->isExternal()): ?>
                     rel="external noopener"
                 <?php endif; ?>
-            ><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
+            ><?= /* @noEscape */ $beside ?><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
                 <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?></a>
         <?php endif; ?>
         <?php if ($submenu !== null): ?>
@@ -65,10 +75,16 @@ $badge = $entry->getBadge();
         <?php if ($view->hasEmptyPanels()): ?>
             <div class="<?= $escaper->escapeHtmlAttr($view->getPanelClasses($entry)) ?>"
                  id="<?= $escaper->escapeHtmlAttr($view->getPanelId($entry)) ?>"
-                 data-mm-panel data-mm-empty></div>
+                <?php if ($panelLabel !== ''): ?>
+                    role="region" aria-label="<?= $escaper->escapeHtmlAttr($panelLabel) ?>"
+                <?php endif; ?>
+                 data-mm-panel data-mm-empty><?= /* @noEscape */ $view->renderHead($entry) ?></div>
         <?php else: ?>
             <div class="<?= $escaper->escapeHtmlAttr($view->getPanelClasses($entry)) ?>"
                  id="<?= $escaper->escapeHtmlAttr($view->getPanelId($entry)) ?>"
+                <?php if ($panelLabel !== ''): ?>
+                    role="region" aria-label="<?= $escaper->escapeHtmlAttr($panelLabel) ?>"
+                <?php endif; ?>
                  data-mm-panel><?= /* @noEscape */ $view->renderPanelContent($entry) ?></div>
         <?php endif; ?>
     <?php endif; ?>

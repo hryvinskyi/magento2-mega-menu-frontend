@@ -1,0 +1,553 @@
+/*
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/*
+ * The menu below the breakpoint its bar starts at: a list in a drawer. Part of the full stylesheet.
+ *
+ * - The drawer is the box the script marks `data-mm-dialog` while it is open: the element that holds the menu with what
+ *   stands under its list, over the whole screen but the bottom bar. The page behind it does not scroll. Whatever wraps
+ *   the menu inside the box takes no part in layout, so its head, its list and its foot are the box's own column.
+ * - A row is one control: the button of a submenu lies over the whole of it (the critical style), and the link under it
+ *   is for a page without a script. Its mark says what it does: goes on to a level, unfolds, folds, leaves the shop.
+ * - A submenu is a level of its own (`data-mm-mobile="drill"`), the screen of `data-mm-screen` with its own head, or
+ *   unfolds under its row (`accordion`).
+ * - An "All" link of a block is left out where the head of its panel is the same link (`mm__more--same`).
+ * - A menu placed by hand inside a page has no drawer on some themes; its list stands in the page, with the same rows.
+ */
+:where(.mm, [data-mm-dialog]) {
+    --mm-drawer-bg: #fff;
+    --mm-drawer-panel-bg: #f7f7f7;
+    --mm-drawer-z: 810;
+    --mm-drawer-head: 56px;
+    --mm-i-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='m274-450 248 248-42 42-320-320 320-320 42 42-248 248h526v60H274Z'/%3E%3C/svg%3E");
+    --mm-i-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='m249-207-42-42 231-231-231-231 42-42 231 231 231-231 42 42-231 231 231 231-42 42-231-231-231 231Z'/%3E%3C/svg%3E");
+    --mm-i-menu: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M120-240v-60h720v60H120Zm0-210v-60h720v60H120Zm0-210v-60h720v60H120Z'/%3E%3C/svg%3E");
+    --mm-i-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M686-450H160v-60h526L438-758l42-42 320 320-320 320-42-42 248-248Z'/%3E%3C/svg%3E");
+    --mm-i-level: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M530-481 332-679l43-43 241 241-241 241-43-43 198-198Z'/%3E%3C/svg%3E");
+    --mm-i-unfold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M450-450H200v-60h250v-250h60v250h250v60H510v250h-60v-250Z'/%3E%3C/svg%3E");
+    --mm-i-fold: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='M200-450v-60h560v60H200Z'/%3E%3C/svg%3E");
+    --mm-i-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960'%3E%3Cpath d='m202-160-42-42 498-498H364v-60h396v396h-60v-294L202-160Z'/%3E%3C/svg%3E");
+}
+
+/* The marks: a drawing from the properties above, in the colour of the text round it or in the soft one */
+
+.mm__close::before,
+.mm__back::before,
+.mm__open > summary::before {
+    content: "";
+    flex: none;
+    width: 24px;
+    height: 24px;
+    background: currentColor;
+    mask: var(--mm-i, none) center / 23px no-repeat;
+    forced-color-adjust: none;
+}
+
+.mm__close {
+    --mm-i: var(--mm-i-close);
+}
+
+.mm__back {
+    --mm-i: var(--mm-i-back);
+}
+
+.mm__open > summary {
+    --mm-i: var(--mm-i-menu);
+}
+
+@media (forced-colors: active) {
+    :is(.mm__close, .mm__back, .mm__toggle, .mm__open > summary)::before,
+    :is(.mm__link--toggle, .mm__link--ext, .mm__all)::after {
+        background-color: CanvasText;
+    }
+}
+
+/* The drawer's box */
+
+html:has([data-mm-dialog]) {
+    overflow: hidden;
+}
+
+[data-mm-dialog][role="dialog"] {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: var(--mm-drawer-top, 0px) 0 var(--mm-bottom-room, 0px);
+    z-index: var(--mm-drawer-z);
+    box-sizing: border-box;
+    width: auto;
+    max-width: none;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scroll-padding-top: var(--mm-drawer-head);
+    background: var(--mm-drawer-bg);
+    color: var(--mm-ink);
+    transition: none;
+}
+
+[data-mm-dialog] .mm[data-mm-drawer="open"] {
+    display: contents;
+}
+
+.mm[data-mm-drawer="open"] > .mm__burger {
+    display: none;
+}
+
+[data-mm-dialog] .mm__bar {
+    flex: none;
+}
+
+/* The head of the drawer, and of a level: the way back, the title in the middle, the way out */
+
+[data-mm-dialog] .mm__top,
+.mm[data-mm-mobile="drill"] .mm__item[data-mm-screen] > .mm__panel > .mm__head > .mm__level {
+    display: grid;
+    flex: none;
+    grid-template-columns: 48px minmax(0, 1fr) 48px;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    box-sizing: content-box;
+    min-height: var(--mm-drawer-head);
+    padding: 0 6px;
+    border-bottom: 1px solid var(--mm-line);
+    background: var(--mm-drawer-bg);
+}
+
+.mm__top-title,
+.mm__level-title {
+    grid-column: 2;
+    font-size: 17px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.mm__top-title {
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.mm button:is(.mm__close, .mm__back) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+}
+
+.mm button.mm__close {
+    grid-column: 3;
+}
+
+.mm:not([data-mm-drawer="open"]) button.mm__close {
+    display: none;
+}
+
+/* The foot: the account, then the language and the currency with the others to change to */
+
+[data-mm-dialog] .mm.mm__foot,
+.mm:has(.mm__open[open]) ~ .mm.mm__foot {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: auto;
+    padding: 14px var(--mm-gutter) 18px;
+    border-top: 1px solid var(--mm-line);
+    color: var(--mm-soft);
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+/* A level has a head of its own, and nothing under it */
+[data-mm-dialog]:has([data-mm-screen]) :is(.mm__top, .mm.mm__foot) {
+    display: none;
+}
+
+.mm__foot-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.mm__foot-row > .mm__icon {
+    flex: none;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    padding: 1px;
+}
+
+.mm summary {
+    display: flex;
+    list-style: none;
+    cursor: pointer;
+}
+
+.mm summary::-webkit-details-marker {
+    display: none;
+}
+
+.mm__foot summary:focus-visible {
+    outline: 2px solid var(--mm-focus);
+    outline-offset: 2px;
+}
+
+.mm__foot .mm__title {
+    margin: 14px 0 4px 30px;
+}
+
+.mm__foot-list a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
+    padding-inline-start: 30px;
+    color: var(--mm-ink);
+}
+
+.mm__foot-list a[aria-current="true"] {
+    font-weight: 600;
+}
+
+/* What opens the menu where no script runs */
+
+.mm__open > summary {
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    min-height: var(--mm-row-height);
+    padding: 0 var(--mm-gutter);
+    border-block: 1px solid var(--mm-line);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+}
+
+.mm__open > summary:focus-visible {
+    outline: 2px solid var(--mm-focus);
+    outline-offset: -2px;
+}
+
+.mm__open[open] > summary {
+    --mm-i: var(--mm-i-close);
+}
+
+/* The list */
+
+@media (--mm-drawer) {
+    .mm--bar .mm__item {
+        color: var(--mm-item-ink, var(--mm-ink));
+    }
+
+    .mm--bar .mm__item > .mm__link {
+        color: inherit;
+        line-height: 1.4;
+        text-align: start;
+        text-decoration: none;
+    }
+
+    .mm--bar > .mm__bar > .mm__item {
+        border-bottom: 1px solid var(--mm-line);
+    }
+
+    .mm--bar .mm__item > .mm__link:has(+ .mm__toggle) {
+        padding-inline-end: calc(var(--mm-gutter) + 26px);
+    }
+
+    /* Of an item's own design the drawer keeps the colours; the size, the weight and the corners are the bar's */
+    .mm--bar > .mm__bar > .mm__item > .mm__link {
+        border-radius: 0 !important;
+        font-size: 16px !important;
+        font-weight: 400 !important;
+        letter-spacing: 0 !important;
+        text-transform: none !important;
+    }
+
+    .mm--bar .mm__item :is(.mm__link, .mm__toggle):focus-visible {
+        outline-offset: -2px;
+    }
+
+    .mm--bar .mm__item > .mm__link > :is(.mm__icon, .mm__pic, .mm__badge) {
+        margin: 0;
+    }
+
+    .mm--bar .mm__item > .mm__toggle::before,
+    .mm--bar .mm__item > :is(.mm__link--toggle, .mm__link--ext)::after,
+    .mm--bar .mm__links .mm__link--ext::after,
+    .mm--bar .mm__all::after {
+        content: "";
+        flex: none;
+        width: 22px;
+        height: 22px;
+        margin-inline: auto 0;
+        border: 0;
+        background: var(--mm-soft);
+        mask: var(--mm-i) center / var(--mm-i-size, 20px) no-repeat;
+        forced-color-adjust: none;
+        transform: none;
+        transition: none;
+    }
+
+    .mm--bar .mm__item > :is(.mm__toggle, .mm__link--toggle) {
+        --mm-i: var(--mm-i-level);
+    }
+
+    .mm--bar :is(.mm__item, .mm__links li) > .mm__link--ext {
+        --mm-i: var(--mm-i-out);
+    }
+
+    .mm--bar[data-mm-mobile="drill"] :is(.mm__toggle, .mm__link--toggle, .mm__all):dir(rtl)::before,
+    .mm--bar[data-mm-mobile="drill"] :is(.mm__link--toggle, .mm__all):dir(rtl)::after,
+    .mm--bar .mm__back:dir(rtl)::before {
+        transform: scaleX(-1);
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__item > :is(.mm__toggle, .mm__link--toggle) {
+        --mm-i: var(--mm-i-unfold);
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__item > :is(.mm__toggle, .mm__link--toggle)[aria-expanded="true"] {
+        --mm-i: var(--mm-i-fold);
+    }
+
+    /* The panel of an item */
+
+    .mm--bar .mm__panel {
+        color: var(--mm-ink);
+    }
+
+    .mm--bar .mm__head {
+        display: contents;
+    }
+
+    .mm--bar .mm__all {
+        --mm-i: var(--mm-i-on);
+        --mm-i-size: 17px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        box-sizing: border-box;
+        min-height: calc(var(--mm-row-height) - 1px);
+        padding: 6px var(--mm-gutter);
+        border-bottom: 1px solid var(--mm-line);
+        font-size: 15.5px;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+
+    .mm--bar .mm__all::after {
+        width: 20px;
+        height: 20px;
+        background: currentColor;
+    }
+
+    .mm--bar[data-mm-mobile="drill"] :is(.mm__bar, .mm__list):has(> .mm__item[data-mm-open]) > .mm__item:not([data-mm-open]),
+    .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-open] > :is(.mm__link, .mm__toggle),
+    .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-open]:not([data-mm-screen]) > .mm__panel > .mm__head {
+        display: none;
+    }
+
+    .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-open] {
+        border-bottom: 0;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__item[data-mm-open] > .mm__link {
+        font-weight: 600 !important;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__item > .mm__panel,
+    .mm--bar:has(.mm__open) .mm__item > .mm__panel {
+        padding-bottom: 10px;
+        background: var(--mm-drawer-panel-bg);
+    }
+
+    /* A list of entries, each of which may have a list of its own */
+
+    .mm--bar .mm__list {
+        padding-top: 4px;
+    }
+
+    .mm--bar .mm__list > .mm__item > .mm__link {
+        min-height: 46px;
+        font-size: 15.5px;
+    }
+
+    .mm--bar[data-mm-mobile="accordion"] .mm__list .mm__panel,
+    .mm--bar:has(.mm__open) .mm__list .mm__panel {
+        padding-inline-start: 14px;
+    }
+
+    .mm--bar .mm__cols,
+    .mm--bar .mm__col {
+        display: block;
+    }
+
+    /* The blocks */
+
+    .mm--bar .mm__block {
+        padding-inline: var(--mm-gutter);
+    }
+
+    .mm--bar .mm__block > .mm__title {
+        margin: 0;
+        padding: 16px 0 6px;
+        line-height: 1.4;
+    }
+
+    .mm--bar .mm__links .mm__link {
+        gap: 10px;
+        min-height: 46px;
+        padding-block: 0;
+        font-size: 15.5px;
+        line-height: 1.4;
+    }
+
+    .mm--bar .mm__links .mm__link--ext::after {
+        margin-inline: auto -6px;
+    }
+
+    .mm--bar :is(.mm__links .mm__link, .mm__tab) .mm__count {
+        margin-inline-start: auto;
+        font-size: 12.5px;
+    }
+
+    .mm--bar .mm__swatch:not(img) {
+        width: 13px;
+        height: 13px;
+    }
+
+    .mm--bar .mm__tiles {
+        gap: 12px;
+        padding: 6px 0 4px;
+    }
+
+    .mm--bar .mm__tiles .mm__link {
+        gap: 6px;
+        font-size: 12.5px;
+    }
+
+    .mm--bar .mm__products {
+        grid-auto-flow: row;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        padding: 6px 0 4px;
+    }
+
+    .mm--bar .mm__card {
+        gap: 7px;
+    }
+
+    .mm--bar :is(.mm__name, .mm__price) {
+        margin: 0;
+        font-size: 13px;
+    }
+
+    .mm--bar .mm__price .old-price {
+        font-size: 12px;
+    }
+
+    .mm--bar .mm__more {
+        margin: 6px 0 4px;
+        font-size: 13px;
+        letter-spacing: 0;
+    }
+
+    .mm--bar .mm__products + .mm__more {
+        margin-top: 10px;
+    }
+
+    .mm--bar .mm__more--same {
+        display: none;
+    }
+
+    .mm--bar .mm__banner {
+        gap: 6px;
+        min-height: 170px;
+        margin: 14px 0 6px;
+        padding: 18px;
+    }
+
+    .mm--bar .mm__kicker {
+        font-size: 10px;
+    }
+
+    .mm--bar .mm__heading {
+        font-size: 26px;
+        letter-spacing: 0;
+    }
+
+    .mm--bar .mm__cta {
+        margin-top: 0;
+        padding-bottom: 2px;
+        letter-spacing: 0;
+    }
+
+    .mm--bar .mm__cms {
+        gap: 9px;
+        margin: 12px 0 4px;
+        padding: 14px 16px;
+    }
+
+    /* The tabs are links to their categories: one of them opening a panel would be a level inside a level */
+
+    .mm--bar .mm__tabs {
+        padding-top: 4px;
+    }
+
+    .mm--bar .mm__tab {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 46px;
+        padding: 0 var(--mm-gutter);
+        font-size: 15.5px;
+        line-height: 1.4;
+    }
+
+    .mm--bar .mm__tabpanel {
+        display: none;
+    }
+
+    .mm--bar[data-mm-edit] .mm__tabpanel:not([hidden]) {
+        display: block;
+        padding: 34px 12px 12px;
+    }
+
+    .mm--bar .mm__panel[data-mm-empty]::before {
+        --mm-wait-height: 140px;
+        margin: 12px var(--mm-gutter) 0;
+    }
+}
+
+/* A level comes in from the side it is left to; its head stands still */
+
+@keyframes mm-slide {
+    from {
+        opacity: .4;
+        transform: translateX(-18px);
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @media (--mm-drawer) {
+        .mm--bar[data-mm-anim] .mm__panel {
+            animation: none;
+        }
+
+        .mm--bar[data-mm-mobile="drill"] .mm__item[data-mm-screen] > .mm__panel > :is(.mm__head > .mm__all, :not(.mm__head)) {
+            animation: mm-slide .22s ease-out;
+        }
+    }
+}

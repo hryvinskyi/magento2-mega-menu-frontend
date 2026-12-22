@@ -28,7 +28,7 @@ class MenuStylesTest extends TestCase
     private const FAMILY = 'family';
 
     /**
-     * @return array<string, array{bool, bool, string, string, string, string}>
+     * @return array<string, array{bool, bool, string, string, string, string, string}>
      */
     public static function families(): array
     {
@@ -40,10 +40,12 @@ class MenuStylesTest extends TestCase
                 'Vendor_Module::css/menu.css',
                 '[inline Vendor_Module::css/critical-wider.css]',
                 '[external Vendor_Module::css/menu.css]',
+                '[inline Vendor_Module::css/critical-narrow.css][inline Vendor_Module::css/critical-wide.css]'
+                    . '[inline Vendor_Module::css/critical-wider.css]',
             ],
-            'a family that brings no style' => [true, true, '', '', '', ''],
-            'a family without a presentation' => [true, false, '', '', '', ''],
-            'no family' => [false, false, '', '', '', ''],
+            'a family that brings no style' => [true, true, '', '', '', '', ''],
+            'a family without a presentation' => [true, false, '', '', '', '', ''],
+            'no family' => [false, false, '', '', '', '', ''],
         ];
     }
 
@@ -54,7 +56,8 @@ class MenuStylesTest extends TestCase
         string $critical,
         string $stylesheet,
         string $criticalPrinted,
-        string $stylesheetPrinted
+        string $stylesheetPrinted,
+        string $previewPrinted
     ): void {
         $renderer = new RecordingAssetRenderer();
         $presentations = $withPresentation ? [self::FAMILY => $this->presentation($critical, $stylesheet)] : [];
@@ -74,6 +77,7 @@ class MenuStylesTest extends TestCase
                 'asked' => $renderer->asked(),
             ]
         );
+        self::assertSame($previewPrinted, $styles->previewCritical($family));
     }
 
     /**

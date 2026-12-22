@@ -30,7 +30,7 @@ $allLink = $all?->getLink();
     <?php foreach ($part->getEntries() as $entry): ?>
         <?php
         $link = $entry->getLink();
-        $picture = $entry->getPicture();
+        $picture = $renderer->getPicture($entry, $view);
         $badge = $entry->getBadge();
         $count = $entry->getCount();
         ?>
@@ -40,14 +40,15 @@ $allLink = $all?->getLink();
             <?php else: ?>
                 <a class="<?= $escaper->escapeHtmlAttr($view->getLinkClasses($link)) ?>"
                    href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+                   data-mm-link="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>"
                     <?php if ($link->getTarget() !== ''): ?>
                         data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
                     <?php endif; ?>
                     <?php if ($link->isExternal()): ?>
                         rel="external noopener"
                     <?php endif; ?>
-                ><?php if ($picture !== null): ?>
-                    <?= /* @noEscape */ $view->renderPicture($view->getPicture($picture)) ?>
+                ><?php if ($picture !== []): ?>
+                    <?= /* @noEscape */ $view->renderPicture($picture) ?>
                 <?php endif; ?><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($badge !== ''): ?>
                     <span class="mm__badge"><?= $escaper->escapeHtml($badge) ?></span><?php endif; ?><?php
                     if ($count !== null): ?>
@@ -57,11 +58,11 @@ $allLink = $all?->getLink();
     <?php endforeach; ?>
 </ul>
 <?php if ($all !== null && $allLink !== null): ?>
-    <a class="mm__more"
+    <a class="<?= $escaper->escapeHtmlAttr($view->getAllClasses($allLink)) ?>"
        href="<?= $escaper->escapeUrl($allLink->getUrl()) ?>"
+       data-mm-link="<?= $escaper->escapeHtmlAttr($all->getKey()) ?>"
         <?php if ($allLink->getTarget() !== ''): ?>
             data-mm-target="<?= $escaper->escapeHtmlAttr($allLink->getTarget()) ?>"
         <?php endif; ?>
-    ><?= $escaper->escapeHtml($view->getAllText($all)) ?><?php if ($all->getCount() !== null): ?>
-        <span class="mm__count"><?= $escaper->escapeHtml((string)$all->getCount()) ?></span><?php endif; ?></a>
+    ><?= $escaper->escapeHtml($view->getAllText($all)) ?></a>
 <?php endif; ?>

@@ -4,10 +4,15 @@
  * GitHub: https://github.com/hryvinskyi
  */
 
+const placeOf = (address: string): string => address.split(/[?#]/, 1)[0] ?? address;
+
 const withoutFragment = (address: string): string => address.split('#', 1)[0] ?? address;
 
 /** Whether a link to `link` leads to the page at `page`; both are absolute, and a fragment does not count. */
 export const leadsToPage = (link: string, page: string): boolean => withoutFragment(link) === withoutFragment(page);
+
+/** Whether both addresses, absolute ones, name the same page, whatever they ask of it: origin and path count. */
+export const leadsToPlace = (link: string, page: string): boolean => placeOf(link) === placeOf(page);
 
 /**
  * Whether a link leads where a link the server marked as the current page leads. The server marks by what a link

@@ -11,9 +11,15 @@
  *
  * It writes, as file name → CSS:
  * - `critical-<name>.css` for every breakpoint the bar may start at: the critical sources for a bar that starts
- *   there, and the screens a part may be left off (`mm-hide-<name>`, every breakpoint of the table);
+ *   there, the screens a part may be left off (`mm-hide-<name>`, every breakpoint of the table), and the phone
+ *   screen of a menu whose bar starts there (`mm-hide-phone`, below that breakpoint);
  * - `menu.css`, one full stylesheet for every menu of the table: the full sources for each breakpoint the bar may
- *   start at, and the grid (`mm-w-<n>`, and `mm-w-<name>-<n>` for every breakpoint).
+ *   start at, the grid (`mm-w-<n>`, and `mm-w-<name>-<n>` for every breakpoint), and the phone screen of every
+ *   menu, each below the breakpoint its own bar starts at.
+ *
+ * The phone screen is every family's: below the width its bar starts at, a menu is a drawer, so a part left off
+ * phones is hidden there inside its own menu, whatever bar another menu of the page has. No breakpoint may take its
+ * name.
  *
  * In a source, `@media (--mm-bar) { … }` holds the rules of a menu while it is a bar and `@media (--mm-drawer) { … }`
  * those of a menu while it is a drawer; inside them, `.mm--bar` stands for the `nav` of a menu whose bar starts at
@@ -35,6 +41,7 @@ export class StyleTableError extends Error {
 
 const COLUMNS = 12;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
+const PHONE = 'phone';
 const HOOK = /\.mm--bar(?![\w-])/g;
 const BAR = '@media (--mm-bar){';
 const DRAWER = '@media (--mm-drawer){';
@@ -46,8 +53,8 @@ const DRAWER = '@media (--mm-drawer){';
  * @param {{ readonly critical: readonly string[], readonly full: readonly string[] }} sources The CSS of the critical
  *        style and of the full stylesheet, in the order they are written
  * @returns {Map<string, string>} File name → CSS
- * @throws {StyleTableError} when the table cannot give a grid: no breakpoint, a name a class cannot carry, a width
- *         that is not a whole number of pixels from 1 up, two breakpoints of one width
+ * @throws {StyleTableError} when the table cannot give a grid: no breakpoint, a name a class cannot carry or the phone
+ *         screen has, a width that is not a whole number of pixels from 1 up, two breakpoints of one width
  */
 export function styleSheets(breakpoints, sources) {
     const table = ordered(breakpoints);
@@ -58,9 +65,9 @@ export function styleSheets(breakpoints, sources) {
     /** @type {Map<string, string>} */
     const sheets = new Map();
     for (const breakpoint of table) {
-        sheets.set(`critical-${breakpoint.name}.css`, expanded(critical, [breakpoint]) + hidden);
+        sheets.set(`critical-${breakpoint.name}.css`, expanded(critical, [breakpoint]) + hidden + phone([breakpoint]));
     }
-    sheets.set('menu.css', expanded(full, table) + grid(table));
+    sheets.set('menu.css', expanded(full, table) + grid(table) + phone(table));
 
     return sheets;
 }
@@ -79,6 +86,9 @@ function ordered(breakpoints) {
     for (const { name, width } of table) {
         if (!NAME.test(name)) {
             throw new StyleTableError(`The breakpoint "${name}" cannot be part of a class name.`);
+        }
+        if (name === PHONE) {
+            throw new StyleTableError(`A breakpoint cannot be named "${PHONE}", the screen below the bar.`);
         }
         if (!Number.isInteger(width) || width < 1) {
             throw new StyleTableError(`The breakpoint "${name}" starts at ${width}, not at a whole number of pixels from 1.`);
@@ -179,6 +189,17 @@ function screens(table) {
         const query = `(min-width:${width}px)` + (next === undefined ? '' : ` and (max-width:${below(next.width)}px)`);
         return `@media ${query}{.mm-hide-${name}{display:none!important}}`;
     }).join('');
+}
+
+/**
+ * The phone screen of the menus whose bar starts at each breakpoint given: below that breakpoint, inside such a menu
+ *
+ * @param {readonly { name: string, width: number }[]} breakpoints
+ * @returns {string}
+ */
+function phone(breakpoints) {
+    return breakpoints.map(({ name, width }) => `@media (max-width:${below(width)}px)`
+        + `{.mm--bar-${name} .mm-hide-${PHONE}{display:none!important}}`).join('');
 }
 
 /**

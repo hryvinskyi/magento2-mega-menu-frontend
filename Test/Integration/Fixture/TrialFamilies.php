@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture;
 
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamilyInterface;
+use Magento\Framework\View\Design\ThemeInterface;
 
 /**
  * The theme families of a test that installed the trial family: that family, for every store view
@@ -29,6 +30,14 @@ class TrialFamilies implements ThemeFamiliesInterface
      * @inheritDoc
      */
     public function ofStore(int $storeId): ?ThemeFamilyInterface
+    {
+        return $this->family;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function ofTheme(ThemeInterface $theme): ?ThemeFamilyInterface
     {
         return $this->family;
     }

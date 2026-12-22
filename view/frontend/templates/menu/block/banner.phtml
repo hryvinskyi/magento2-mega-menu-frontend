@@ -21,13 +21,14 @@ use Magento\Framework\Escaper;
  */
 
 $link = $part->getLink();
-$picture = $part->getPicture();
+$picture = $renderer->getPicture($part, $view);
 $kicker = $renderer->getKicker($part);
 $callToAction = $renderer->getCallToAction($part);
 ?>
 <?php if ($link !== null): ?>
 <a class="<?= $escaper->escapeHtmlAttr($renderer->getClasses($part)) ?>"
    href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+   data-mm-link="<?= $escaper->escapeHtmlAttr($part->getKey()) ?>"
     <?php if ($link->getTarget() !== ''): ?>
         data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
     <?php endif; ?>
@@ -38,8 +39,8 @@ $callToAction = $renderer->getCallToAction($part);
 <?php else: ?>
 <div class="<?= $escaper->escapeHtmlAttr($renderer->getClasses($part)) ?>">
 <?php endif; ?>
-    <?php if ($picture !== null): ?>
-        <?= /* @noEscape */ $view->renderPicture($view->getPicture($picture)) ?>
+    <?php if ($picture !== []): ?>
+        <?= /* @noEscape */ $view->renderPicture($picture) ?>
     <?php endif; ?>
     <?php if ($kicker !== ''): ?>
         <span class="mm__kicker"><?= $escaper->escapeHtml($kicker) ?></span>

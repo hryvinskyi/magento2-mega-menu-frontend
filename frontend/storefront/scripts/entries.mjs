@@ -27,16 +27,19 @@ export const OUTPUTS = Object.freeze([
     Object.freeze({ file: 'js/adapter/requirejs.js', entry: 'src/adapter-requirejs.ts' }),
     Object.freeze({ file: 'js/breadcrumbs-mixin.js', entry: 'src/breadcrumbs-mixin.ts' }),
     Object.freeze({ file: 'js/preview.js', entry: 'src/preview.ts' }),
+    Object.freeze({ file: 'js/search.js', entry: 'src/search.ts' }),
 ]);
 
 /**
  * Each set of style sheets: its directory, relative to OUT_DIR; the table of breakpoints of the family it serves
- * (the widths the family's theme registration gives); the critical rules the family adds, relative to the workspace.
+ * (the widths the family's theme registration gives); the critical and the full rules the family adds, relative to
+ * the workspace.
  */
 export const STYLES = Object.freeze([
     Object.freeze({
         dir: 'css/standard',
         breakpoints: 'xs=480,s=640,m=768,l=1024,xl=1440',
         addCritical: Object.freeze(['styles/theme-header.css']),
+        addFull: Object.freeze(['styles/theme-drawer.css']),
     }),
 ]);

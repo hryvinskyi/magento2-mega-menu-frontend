@@ -27,7 +27,8 @@ use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
  * block of the menu prints something that depends on who is looking, and when the submenus are asked for apart,
  * since the print then holds the key a browser keeps them under, made with the vary string: it is the value the
  * page cache varies pages by, so it holds the customer group, the currency and whatever else changes a price, and
- * naming fewer of them would serve one visitor's price, or one visitor's key, to another.
+ * naming fewer of them would serve one visitor's price, or one visitor's key, to another. The CMS blocks the menu is
+ * printed inside are in it as well, since a menu prints none of them again.
  */
 class MenuCacheKey
 {
@@ -39,13 +40,15 @@ class MenuCacheKey
      * @param ThemeFamiliesInterface $families
      * @param BlockRenderers $renderers
      * @param PictureLoading $pictures
+     * @param PrintedCmsBlocks $printed
      */
     public function __construct(
         private readonly MenuScriptInterface $config,
         private readonly ScriptAdaptersInterface $adapters,
         private readonly ThemeFamiliesInterface $families,
         private readonly BlockRenderers $renderers,
-        private readonly PictureLoading $pictures
+        private readonly PictureLoading $pictures,
+        private readonly PrintedCmsBlocks $printed
     ) {
     }
 
@@ -85,6 +88,7 @@ class MenuCacheKey
             'bar=' . ($this->families->ofStore($storeId)?->getBarFrom() ?? ''),
             'vary=' . ($varies ? $varyString : ''),
             'ids=' . $idSuffix,
+            'inside=' . implode(',', $this->printed->names()),
         ];
     }
 }

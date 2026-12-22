@@ -14,11 +14,17 @@ import type { MenuIntents, MenuSettings, MenuStart } from '../src/application/me
 import type { MenuView, Scheduler, SubmenuSource, SubmenuStore } from '../src/application/ports.ts';
 
 export class FakeView implements MenuView<string> {
+    /** What the menu is told of the focus entering it, as a browser tells it when the menu moves the focus there. */
+    entered: () => void = () => undefined;
+    /** The submenus whose head links to its item's target; every one unless a test says which. */
+    linked: readonly string[] | null = null;
     open: readonly string[] = [];
     screen: string | null = null;
     drawerOpen = false;
+    wholeRows = false;
     loadingShown = false;
     readonly focused: string[] = [];
+    readonly keptInSight: string[] = [];
     readonly selectedTabs: { readonly tab: string; readonly focus: boolean }[] = [];
     readonly inserted: string[] = [];
     pageMarks = 0;
@@ -34,14 +40,33 @@ export class FakeView implements MenuView<string> {
 
     focusControl(submenu: string): void {
         this.focused.push(`control:${submenu}`);
+        this.entered();
     }
 
     focusScreen(submenu: string): void {
         this.focused.push(`screen:${submenu}`);
+        this.entered();
     }
 
-    focusBurger(): void {
-        this.focused.push('burger');
+    focusDrawer(): void {
+        this.focused.push('drawer');
+        this.entered();
+    }
+
+    focusOpener(): void {
+        this.focused.push('opener');
+    }
+
+    rowsOpenWhole(on: boolean): void {
+        this.wholeRows = on;
+    }
+
+    leadsOn(submenu: string): boolean {
+        return this.linked === null || this.linked.includes(submenu);
+    }
+
+    keepInSight(submenu: string): void {
+        this.keptInSight.push(submenu);
     }
 
     selectTab(tab: string, focus: boolean): void {
@@ -162,6 +187,14 @@ export class FakeStore implements SubmenuStore {
     write(name: string, value: string): void {
         this.values.set(name, value);
     }
+
+    prune(under: string, isStale: (raw: string | null) => boolean): void {
+        for (const [name, raw] of Array.from(this.values)) {
+            if (name.startsWith(under) && isStale(raw)) {
+                this.values.delete(name);
+            }
+        }
+    }
 }
 
 /** Lets every promise callback that is due run. */
@@ -181,6 +214,8 @@ export interface FakeMenu {
     readonly store: FakeStore;
     readonly clock: { now: number };
     readonly inserted: (readonly string[])[];
+    /** The submenus the menu told a person opened. */
+    readonly openings: string[];
 }
 
 /**
@@ -198,6 +233,7 @@ export function fakeMenu(
     const store = shared.store ?? new FakeStore();
     const clock = shared.clock ?? { now: 1_000_000 };
     const inserted: (readonly string[])[] = [];
+    const openings: string[] = [];
     const intents = createMenu<string>(
         {
             view,
@@ -209,10 +245,14 @@ export function fakeMenu(
                 submenusInserted: (panels) => {
                     inserted.push(panels);
                 },
+                submenuOpened: (submenu) => {
+                    openings.push(submenu);
+                },
             },
         },
-        { trigger: 'hover', phone: 'drill', hoverDelay: 150, submenus: null, ownDrawer: true, ...settings },
+        { trigger: 'hover', phone: 'drill', hoverDelay: 150, submenus: null, ...settings },
         { isBar: true, initiallyOpen: null, ...start },
     );
-    return { intents, view, scheduler, source, store, clock, inserted };
+    view.entered = () => intents.focusIn();
+    return { intents, view, scheduler, source, store, clock, inserted, openings };
 }

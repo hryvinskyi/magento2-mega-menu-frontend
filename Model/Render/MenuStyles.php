@@ -69,6 +69,29 @@ class MenuStyles
         $barFrom = $this->barWidth->nameOf($design, $family);
         $style = $barFrom === null ? '' : ($this->presentationOf($family)?->getCriticalStyle($barFrom) ?? '');
 
+        return $this->inline($style);
+    }
+
+    /**
+     * The preview can replace its navigation with a bar starting at any breakpoint of the same family.
+     */
+    public function previewCritical(?ThemeFamilyInterface $family): string
+    {
+        $presentation = $this->presentationOf($family);
+        if ($family === null || $presentation === null) {
+            return '';
+        }
+        $styles = [];
+        foreach (array_keys($family->getBreakpoints()) as $name) {
+            $style = $presentation->getCriticalStyle($name);
+            $styles[$style] ??= $this->inline($style);
+        }
+
+        return implode('', $styles);
+    }
+
+    private function inline(string $style): string
+    {
         return $style === '' ? '' : $this->renderer->renderStyle($style, AssetRendererInterface::RENDER_INLINE);
     }
 

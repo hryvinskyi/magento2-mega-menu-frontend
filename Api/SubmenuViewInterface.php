@@ -15,8 +15,9 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenTabInterface;
 /**
  * What the template of a kind of submenu reads to print what stands inside its panel
  *
- * The template receives one as `$view`: the columns of a panel or of a tab, each with its blocks, and the ids that
- * tie a tab to the panel it shows. The panel itself, its control and its head are printed for every kind.
+ * The template receives one as `$view`: the columns of a panel or of a tab, each with its blocks, the ids that tie a
+ * tab to the panel it shows, and the words of the link such a panel ends with. The panel itself, its control and its
+ * head are printed for every kind.
  *
  * @api
  */
@@ -45,4 +46,12 @@ interface SubmenuViewInterface
      * @return string
      */
     public function getTabPanelId(WrittenTabInterface $tab): string;
+
+    /**
+     * Get the text of the link to the tab's page that ends the panel the tab shows
+     *
+     * @param WrittenTabInterface $tab
+     * @return string '' when the panel needs none: the tab leads nowhere, or a block of the panel leads to its page
+     */
+    public function getTabAllText(WrittenTabInterface $tab): string;
 }

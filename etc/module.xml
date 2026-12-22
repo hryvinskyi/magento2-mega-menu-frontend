@@ -12,12 +12,20 @@
         <sequence>
             <module name="Magento_Catalog"/>
             <module name="Magento_CatalogInventory"/>
+            <module name="Magento_CatalogSearch"/>
+            <module name="Magento_Checkout"/>
             <module name="Magento_Cms"/>
+            <module name="Magento_Cookie"/>
             <module name="Magento_Customer"/>
+            <module name="Magento_Deploy"/>
+            <module name="Magento_Developer"/>
+            <module name="Magento_Directory"/>
+            <module name="Magento_Eav"/>
             <module name="Magento_Store"/>
             <module name="Magento_Theme"/>
             <module name="Magento_Widget"/>
             <module name="Hryvinskyi_Clock"/>
+            <module name="Hryvinskyi_Icons"/>
             <module name="Hryvinskyi_MegaMenu"/>
             <module name="Hryvinskyi_MegaMenuApi"/>
             <module name="Hryvinskyi_ThemeAssets"/>

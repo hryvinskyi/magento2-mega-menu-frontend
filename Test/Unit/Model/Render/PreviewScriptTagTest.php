@@ -9,27 +9,38 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuFrontend\Test\Unit\Model\Render;
 
+use Hryvinskyi\MegaMenu\Test\Unit\Fake\LoggerFake;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\PartIconDrawings;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewScriptTag;
+use Magento\Framework\Serialize\Serializer\JsonHexTag;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The script that tells the screen showing a render of a draft what was done in the menu: fetched as a file of its
- * own and run after the page, told the origin of that screen, and asked for at all only where the render names one
+ * own and run after the page, told the origin of that screen, the parts the render's visit hid, where the menu alone
+ * is fetched from and whether the draft it was asked to draw is no longer kept, handed the drawing of the plus sign it
+ * puts on the buttons it adds, and asked for at all only where the render names a screen
  */
 class PreviewScriptTagTest extends TestCase
 {
     private const SCREEN = 'https://admin.example.com';
+    private const FRAGMENT = 'https://shop.example.com/mega_menu/preview/fragment/?menu=7&sig=abc';
 
-    public function testTheScriptIsFetchedAsAFileRunAfterThePageAndToldTheOriginOfTheScreen(): void
+    public function testTheScriptIsFetchedAsAFileRunAfterThePageAndHandedWhatItTellsAndWhereItFetchesTheMenu(): void
     {
         $renderer = new RecordingAssetRenderer();
-        $script = new PreviewScriptTag($renderer);
+        $script = $this->tagOf($renderer);
 
-        $tag = $script->tag(self::SCREEN);
+        $tag = $script->tag(self::SCREEN, ['i_trade', 'b_sale'], self::FRAGMENT, true);
 
         self::assertSame(
             [
-                'printed' => '[external defer Hryvinskyi_MegaMenuFrontend::js/preview.js]',
+                'printed' => '<script type="application/json" data-mm-hidden>["i_trade","b_sale"]</script>'
+                    . '<script type="application/json" data-mm-preview>{"editorOrigin":"https:\\/\\/admin.example.com",'
+                    . '"fragmentAddress":"https:\\/\\/shop.example.com\\/mega_menu\\/preview\\/fragment\\/'
+                    . '?menu=7&sig=abc","expired":true,"addBlock":"Add a block"}</script>'
+                    . '<template data-mm-glyph="add"><svg class="mm__icon">add</svg></template>'
+                    . '[external defer Hryvinskyi_MegaMenuFrontend::js/preview.js]',
                 'asked for' => [[
                     'file' => 'Hryvinskyi_MegaMenuFrontend::js/preview.js',
                     'render' => 'external',
@@ -42,13 +53,28 @@ class PreviewScriptTagTest extends TestCase
         );
     }
 
-    public function testARenderThatNamesNoScreenAsksForNoScriptAtAll(): void
+    public function testARenderThatNamesNoScreenAsksForNoScriptAndPrintsNoHiddenParts(): void
     {
         $renderer = new RecordingAssetRenderer();
 
         self::assertSame(
             ['printed' => '', 'asked for' => []],
-            ['printed' => (new PreviewScriptTag($renderer))->tag(null), 'asked for' => $renderer->scripts()]
+            [
+                'printed' => $this->tagOf($renderer)->tag(null, ['i_trade'], self::FRAGMENT, false),
+                'asked for' => $renderer->scripts(),
+            ]
+        );
+    }
+
+    /**
+     * The tag of a render, drawing its glyphs from a set that holds the plus sign
+     */
+    private function tagOf(RecordingAssetRenderer $renderer): PreviewScriptTag
+    {
+        return new PreviewScriptTag(
+            $renderer,
+            new JsonHexTag(),
+            new PartIconDrawings(new RecordingIconRenderer(['strokes' => ['add']]), new LoggerFake(), 'strokes')
         );
     }
 }

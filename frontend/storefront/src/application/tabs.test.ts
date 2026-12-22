@@ -16,12 +16,32 @@ import { fakeMenu } from '../../test/menu-fakes.ts';
 const TABS = ['tab-satchels', 'tab-totes', 'tab-weekenders'];
 
 describe('the tabs of a submenu', () => {
-    it('select the tab pointed at or focused, leaving the focus where it is', () => {
+    it('select the tab clicked or focused, leaving the focus where it is', () => {
         const menu = fakeMenu();
 
         assert.equal(menu.intents.tab(TABS, 1, null), true);
 
         assert.deepEqual(menu.view.selectedTabs, [{ tab: 'tab-totes', focus: false }]);
+    });
+
+    it('select the tab a mouse points at where submenus open on hover', () => {
+        const menu = fakeMenu();
+
+        menu.intents.tabPointed('tab-totes', true);
+
+        assert.deepEqual(menu.view.selectedTabs, [{ tab: 'tab-totes', focus: false }]);
+    });
+
+    it('select nothing under a pointer where submenus open on a click, under a finger, or in the drawer', () => {
+        for (const [menu, mouse] of [
+            [fakeMenu({ trigger: 'click' }), true],
+            [fakeMenu(), false],
+            [fakeMenu({}, { isBar: false }), true],
+        ] as const) {
+            menu.intents.tabPointed('tab-totes', mouse);
+
+            assert.deepEqual(menu.view.selectedTabs, []);
+        }
     });
 
     it('select the tab an arrow key leads to and move the focus onto it', () => {
@@ -32,7 +52,7 @@ describe('the tabs of a submenu', () => {
         assert.deepEqual(menu.view.selectedTabs, [{ tab: 'tab-totes', focus: true }]);
     });
 
-    it('leave Enter to the browser, so the tab is followed as a link', () => {
+    it('leave Enter to the browser, which clicks the tab', () => {
         const menu = fakeMenu();
 
         assert.equal(menu.intents.tab(TABS, 0, 'Enter'), false);
@@ -40,7 +60,7 @@ describe('the tabs of a submenu', () => {
         assert.deepEqual(menu.view.selectedTabs, []);
     });
 
-    it('select nothing in the drawer, whether pointed at, focused or keyed', () => {
+    it('select nothing in the drawer, whether clicked, focused or keyed', () => {
         const menu = fakeMenu({}, { isBar: false });
 
         assert.equal(menu.intents.tab(TABS, 1, null), false);

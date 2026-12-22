@@ -10,14 +10,10 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Model\Render;
 
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
-use Hryvinskyi\MegaMenuApi\Api\DraftMenuInterface;
-use Hryvinskyi\MegaMenuApi\Api\MenuForVisitInterface;
-use Hryvinskyi\MegaMenuApi\Api\VisitFactoryInterface;
-use Magento\Customer\Api\Data\GroupInterface;
-use Magento\Customer\Api\GroupManagementInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Preview\PreviewVisitInterface;
 use Magento\Framework\App\RequestInterface;
-use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Exception\NoSuchEntityException;
+use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 
 /**
  * The render of the draft the address of the request in progress asks for
@@ -26,15 +22,15 @@ use Magento\Framework\Exception\NoSuchEntityException;
  * for another store view is answered by nothing — so the catalogue's names, the addresses of its categories, its
  * theme family and its script adapter are that store view's throughout, as they are for a visitor of it.
  *
- * The visit the draft's display rules are asked about is the plainest there is: no facts of any page, and the
- * store view's default customer group. A render for a chosen visit is a screen of its own and does not exist yet.
+ * The draft drawn is the one on the editor's screen when the address carries the token it is kept under, so that a
+ * full load of the render shows what is being edited and never the saved draft first; without a token it is the
+ * saved draft. A token that is no longer live draws the saved draft, and the render says so to its script, which
+ * tells the screen. The visit it is drawn as is the one the address names, as the render source reads it.
  *
- * Reading the draft writes nothing: no stored menu, no stale mark, no cached page thrown away. The panels are
- * printed with the menu rather than fetched from the address a page of the storefront asks them from, so one
- * answer holds the whole menu, and nothing of it is kept anywhere: a draft changes while a person edits it.
- * Declared not shared, so that each render reads the request in progress.
+ * The header and script share one result until the request ends. Replacing the token between the two blocks
+ * cannot change which parts the script reports as hidden or whether the draft had expired.
  */
-class PreviewAnswer
+class PreviewAnswer implements ResetAfterRequestInterface
 {
     /**
      * @var bool
@@ -42,9 +38,10 @@ class PreviewAnswer
     private bool $askedFound = false;
 
     /**
-     * The menu the address names and the origin of the document that shows the render; null when it names none
+     * The menu the address names, the origin of the document that shows the render and the visit it is rendered as;
+     * null when it names none
      *
-     * @var array{int, string}|null
+     * @var array{int, string, PreviewVisitInterface|null}|null
      */
     private ?array $asked = null;
 
@@ -59,27 +56,48 @@ class PreviewAnswer
     private ?PrintedViews $views = null;
 
     /**
+     * The parts the render's visit is not shown
+     *
+     * @var list<string>
+     */
+    private array $hidden = [];
+
+    /**
+     * Whether the address asked for a kept draft that is no longer live
+     *
+     * @var bool
+     */
+    private bool $expired = false;
+
+    /**
      * @param RequestInterface $request
      * @param RenderedRequest $rendered
      * @param PreviewAddress $address
      * @param MenuSwitchInterface $config
-     * @param DraftMenuInterface $drafts
-     * @param MenuForVisitInterface $menus
-     * @param VisitFactoryInterface $visits
-     * @param GroupManagementInterface $groups
-     * @param PrintedViewsFactory $viewsFactory
+     * @param PreviewedMenus $drafts
+     * @param PreviewRender $render
      */
     public function __construct(
         private readonly RequestInterface $request,
         private readonly RenderedRequest $rendered,
         private readonly PreviewAddress $address,
         private readonly MenuSwitchInterface $config,
-        private readonly DraftMenuInterface $drafts,
-        private readonly MenuForVisitInterface $menus,
-        private readonly VisitFactoryInterface $visits,
-        private readonly GroupManagementInterface $groups,
-        private readonly PrintedViewsFactory $viewsFactory
+        private readonly PreviewedMenus $drafts,
+        private readonly PreviewRender $render
     ) {
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function _resetState(): void
+    {
+        $this->askedFound = false;
+        $this->asked = null;
+        $this->resolved = false;
+        $this->views = null;
+        $this->hidden = [];
+        $this->expired = false;
     }
 
     /**
@@ -131,27 +149,64 @@ class PreviewAnswer
         if ($asked === null || !$this->config->isEnabled($storeId)) {
             return null;
         }
-        [$menuId] = $asked;
-        $menu = $this->drafts->menuOf($menuId, $storeId);
-        $variant = $this->menus->variantOf(
-            $menu->getHead(),
-            $this->visits->forNoPage($storeId, $this->defaultGroupOf($storeId))
-        );
+        [$menuId, , $visit] = $asked;
+        $menu = $this->drafts->menuOf($this->address->draftOf($this->request), $menuId, $storeId);
+        if ($menu === null) {
+            $this->expired = true;
+            $menu = $this->drafts->savedOf($menuId, $storeId);
+        }
+        $print = $this->render->printOf($menu, $visit, $storeId);
+        $this->hidden = $print['hidden'];
 
-        return $this->views = $this->viewsFactory->create([
-            'menu' => $this->menus->prepare($menu, $variant),
-            'idSuffix' => '',
-            'submenusUrl' => '',
-            'submenusKey' => '',
-            'linksStylesheet' => true,
-        ]);
+        return $this->views = $print['views'];
+    }
+
+    /**
+     * Get the parts the render's visit is not shown, which the render leaves out
+     *
+     * @return list<string> Their identifiers, sorted; none when the address names no menu, or the menu is switched
+     *         off in the store view the address names
+     * @throws NoSuchEntityException When the menu the address names, or its draft, went away after the address was
+     *         written
+     * @throws \JsonException When a text of the draft cannot be encoded
+     */
+    public function hiddenParts(): array
+    {
+        $this->views();
+
+        return $this->hidden;
+    }
+
+    /**
+     * Whether the address asked for a draft on the editor's screen that is no longer kept, so the saved draft is drawn
+     *
+     * @return bool
+     * @throws NoSuchEntityException When the menu the address names, or its draft, went away after the address was
+     *         written
+     * @throws \JsonException When a text of the draft cannot be encoded
+     */
+    public function isExpired(): bool
+    {
+        $this->views();
+
+        return $this->expired;
+    }
+
+    /**
+     * Get the address the render's script fetches the menu alone from, to swap in a newer draft
+     *
+     * @return string|null Null when the address names nothing this installation signed
+     */
+    public function fragmentAddress(): ?string
+    {
+        return $this->address->fragmentOf($this->request, $this->rendered->storeId());
     }
 
     /**
      * What the address names, read once
      *
-     * @return array{int, string}|null The menu and the origin of the document that shows the render; null when the
-     *         address names nothing
+     * @return array{int, string, PreviewVisitInterface|null}|null The menu, the origin of the document that shows the
+     *         render and the visit it is rendered as; null when the address names nothing
      */
     private function asked(): ?array
     {
@@ -161,23 +216,5 @@ class PreviewAnswer
         }
 
         return $this->asked;
-    }
-
-    /**
-     * The customer group a store view gives a customer of its own
-     *
-     * A store view that names none, or names one the shop no longer has, is read as the group of a visitor who has
-     * not signed in: the render shows a menu rather than failing.
-     *
-     * @param int $storeId
-     * @return int
-     */
-    private function defaultGroupOf(int $storeId): int
-    {
-        try {
-            return (int)$this->groups->getDefaultGroup($storeId)->getId();
-        } catch (LocalizedException) {
-            return GroupInterface::NOT_LOGGED_IN_ID;
-        }
     }
 }

@@ -6,7 +6,7 @@
 import type { SubmenuStore } from '../application/ports.ts';
 
 export interface StorageWindow {
-    readonly sessionStorage: Pick<Storage, 'getItem' | 'setItem'>;
+    readonly sessionStorage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 }
 
 /**
@@ -28,6 +28,17 @@ export function sessionStore(window: StorageWindow): SubmenuStore {
                 window.sessionStorage.setItem(name, value);
             } catch {
                 // Not kept: the next page asks for the submenus again.
+            }
+        },
+        prune(under, isStale) {
+            try {
+                const storage = window.sessionStorage;
+                Array.from({ length: storage.length }, (_, index) => storage.key(index))
+                    .filter((name): name is string => name !== null && name.startsWith(under))
+                    .filter((name) => isStale(storage.getItem(name)))
+                    .forEach((name) => storage.removeItem(name));
+            } catch {
+                // Nothing is removed from a storage the browser refuses.
             }
         },
     };

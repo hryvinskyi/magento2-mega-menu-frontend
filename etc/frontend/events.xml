@@ -12,4 +12,8 @@
         <observer name="hryvinskyi_mega_menu_header"
                   instance="Hryvinskyi\MegaMenuFrontend\Observer\PlaceHeaderMenu"/>
     </event>
+    <event name="view_block_abstract_to_html_after">
+        <observer name="hryvinskyi_mega_menu_outline"
+                  instance="Hryvinskyi\MegaMenuFrontend\Observer\LinkOutline"/>
+    </event>
 </config>

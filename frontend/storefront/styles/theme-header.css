@@ -16,6 +16,52 @@
  * menu (`.nav-sections-item-content > *`). The menu stands in the place of that menu, so it is shown there; the
  * class makes the rule hold whichever of the two style sheets arrives last.
  */
-.nav-sections-item-content > .mm {
+.nav-sections-item-content > nav.mm {
     display: block;
+}
+
+@media (--mm-drawer) {
+    /*
+     * Up to the breakpoint the menu's bar starts at, which may be wider than the theme's own phone width, the block of
+     * sections is the drawer: closed until the script marks it as the open dialog.
+     */
+    .nav-sections:has(.mm--bar):not([data-mm-dialog], :has(.mm__open)) {
+        display: none;
+    }
+
+    /*
+     * The theme's button opens it at each of these widths. The rules weigh less than the ones a theme takes the button
+     * away with on a page of its own, such as the checkout.
+     */
+    body:where(:has(.nav-sections .mm--bar)) .nav-toggle {
+        display: block;
+    }
+
+    body:where(:has(.nav-sections .mm--bar):not(:has(.mm__open))) .logo {
+        margin-inline-start: 40px;
+    }
+
+    /* Where no script opens the drawer, the menu's own disclosure stands in the header, and the block with it */
+    body:has(.nav-sections .mm__open) .nav-toggle,
+    .nav-sections:has(.mm__open) .nav-sections-item-title,
+    .nav-sections:has(.mm__open) .nav-sections-item-content:not(:has(.mm__open)) {
+        display: none !important;
+    }
+
+    .nav-sections:has(.mm__open) {
+        position: static;
+        width: auto;
+        height: auto;
+        margin: 0;
+        overflow: visible;
+    }
+
+    .nav-sections:has(.mm__open) .nav-sections-item-content:has(.mm__open),
+    .nav-sections:has(.mm__open[open]) .nav-sections-item-content {
+        display: block !important;
+        float: none;
+        width: auto;
+        margin: 0;
+        padding: 0;
+    }
 }

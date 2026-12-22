@@ -18,8 +18,8 @@ export const REUSE_FOR = 300_000;
 /** The stored form of submenus received under `key` at the instant `at` (milliseconds). */
 export const storedValue = (key: string, at: number, html: string): string => JSON.stringify({ key, at, html });
 
-/** The HTML of a stored copy still valid for `key` at the instant `now`; null for anything else. */
-export function readStored(raw: string | null, key: string, now: number): string | null {
+/** A stored copy that still serves at the instant `now`; null for anything else. */
+function fresh(raw: string | null, now: number): { readonly key: unknown; readonly html: string } | null {
     let stored: unknown;
     try {
         stored = JSON.parse(raw ?? '');
@@ -30,7 +30,15 @@ export function readStored(raw: string | null, key: string, now: number): string
     if (typeof stored !== 'object' || stored === null) {
         return null;
     }
-    const { key: storedKey, at, html } = stored as Record<string, unknown>;
-    const fresh = typeof at === 'number' && now >= at && now - at < REUSE_FOR;
-    return storedKey === key && fresh && typeof html === 'string' ? html : null;
+    const { key, at, html } = stored as Record<string, unknown>;
+    return typeof at === 'number' && now >= at && now - at < REUSE_FOR && typeof html === 'string' ? { key, html } : null;
 }
+
+/** The HTML of a stored copy still valid for `key` at the instant `now`; null for anything else. */
+export function readStored(raw: string | null, key: string, now: number): string | null {
+    const copy = fresh(raw, now);
+    return copy?.key === key ? copy.html : null;
+}
+
+/** Whether what is stored serves no page any more at the instant `now`, whatever its key. */
+export const hasExpired = (raw: string | null, now: number): boolean => fresh(raw, now) === null;

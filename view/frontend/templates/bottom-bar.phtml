@@ -1,0 +1,16 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuFrontend\Api\NavPrintInterface;
+
+/**
+ * The bottom bar of a menu, on the pages where it stands apart from the menu's `nav`
+ *
+ * @var NavPrintInterface $block
+ */
+?>
+<?= /* @noEscape */ $block->getNav()?->renderBottomBar() ?? '' ?>

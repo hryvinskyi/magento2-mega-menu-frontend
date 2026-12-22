@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { describe, it } from 'node:test';
 import { Window } from 'happy-dom';
+import { SOURCES as FILES } from '../tools/sources.mjs';
 import { StyleTableError, styleSheets } from '../tools/style-sheets.mjs';
 
 const TABLE = Object.freeze({ wider: 1100, narrow: 500, wide: 800 });
@@ -25,8 +26,8 @@ async function source(name: string): Promise<string> {
 }
 
 const SOURCES = Object.freeze({
-    critical: Object.freeze([await source('critical.css')]),
-    full: Object.freeze([await source('menu.css')]),
+    critical: Object.freeze(await Promise.all(FILES.critical.map(source))),
+    full: Object.freeze(await Promise.all(FILES.full.map(source))),
 });
 const SHEETS = styleSheets(TABLE, SOURCES);
 
@@ -65,6 +66,124 @@ function menu(id: string, barFrom: string): string {
         + '<div class="mm__panel mm__panel--mega" data-mm-panel><div class="mm__cols"></div></div>'
         + '</li></ul></nav>';
 }
+
+/** A menu that is a bar, with an open panel holding the given content. */
+function panel(content: string, ready = true): string {
+    return `<nav class="mm mm--bar-wide mm--caps"${ready ? ' data-mm-ready' : ''}><ul class="mm__bar">`
+        + '<li class="mm__item" data-mm-open><a class="mm__link" id="title" href="/bags.html">Bags</a>'
+        + `<div class="mm__panel mm__panel--mega" data-mm-panel>${content}</div></li></ul></nav>`;
+}
+
+describe('what a panel looks like', () => {
+    it('underlines the link to the page being viewed, in the bar and in a panel', () => {
+        const window = page(
+            900,
+            ALL,
+            panel('<div class="mm__links"><a class="mm__link" id="here" aria-current="page" href="/t">Totes</a>'
+                + '<a class="mm__link" id="other" href="/c">Clutches</a></div>')
+                .replace('id="title"', 'id="title" aria-current="page"'),
+        );
+
+        assert.deepEqual(
+            ['#title', '#here', '#other'].map((link) => computed(window, link, 'text-decoration')),
+            ['underline', 'underline', 'none'],
+        );
+    });
+
+    it('prints a badge in the ink on the ground of its panel, and one in the bar in the accent, as typed', () => {
+        const badge = (id: string): string => `<span class="mm__badge" id="${id}">New</span>`;
+        const window = page(900, ALL, panel(badge('in-panel')).replace('>Bags</a>', `>Bags${badge('in-bar')}</a>`));
+        const described = (id: string): readonly string[] =>
+            ['background-color', 'color', 'text-transform'].map((property) => computed(window, `#${id}`, property));
+
+        assert.deepEqual(
+            { panel: described('in-panel'), bar: described('in-bar') },
+            { panel: ['#333', '#fff', 'uppercase'], bar: ['#c4281c', '#fff', 'none'] },
+        );
+    });
+
+    it('sets a special price in the accent and strikes the price it replaces through', () => {
+        const window = page(900, ALL, panel('<div class="mm__price"><span class="special-price"><span class="price" id="now">€176</span></span>'
+            + '<span class="old-price"><span class="price" id="before">€235</span></span></div>'));
+
+        assert.deepEqual(
+            [computed(window, '#now', 'color'), computed(window, '#before', 'text-decoration')],
+            ['#c4281c', 'line-through'],
+        );
+    });
+
+    it('shows the panel of every tab until the script has started, and then the selected one alone', () => {
+        const tabs = '<div class="mm__tabpanel" id="one">One</div><div class="mm__tabpanel" id="two" hidden>Two</div>';
+        const shown = (ready: boolean): boolean =>
+            computed(page(900, ALL, panel(tabs, ready)), '#two', 'display') !== 'none';
+
+        assert.deepEqual({ before: shown(false), after: shown(true) }, { before: true, after: false });
+    });
+
+    it('gives a picture the same square beside every title, larger above it, whatever its own shape', () => {
+        const link = (id: string, modifier: string): string =>
+            `<a class="mm__link${modifier}" href="/x"><img class="mm__pic" id="${id}" width="22" height="30" alt="">Bags</a>`;
+        const window = page(900, ['img { height: auto }', ...ALL], '<nav class="mm mm--bar-wide" data-mm-ready>'
+            + `<ul class="mm__bar"><li class="mm__item">${link('before', '')}</li>`
+            + `<li class="mm__item">${link('above', ' mm__link--above')}</li></ul></nav>`);
+        const box = (id: string): string => `${computed(window, `#${id}`, 'width')} ${computed(window, `#${id}`, 'height')}`;
+
+        assert.deepEqual([box('before'), box('above')], ['22px 22px', '44px 44px']);
+    });
+
+    it('draws an icon larger above a title than before it, and larger in the bar than in a dropdown', () => {
+        const link = (id: string, modifier: string): string =>
+            `<a class="mm__link${modifier}" href="/x"><svg class="mm__icon" id="${id}"></svg>Bags</a>`;
+        const item = (inner: string): string => `<li class="mm__item">${inner}</li>`;
+        const window = page(900, ALL, '<nav class="mm mm--bar-wide" data-mm-ready><ul class="mm__bar">'
+            + item(link('bar-before', '')) + item(link('bar-above', ' mm__link--above'))
+            + '<li class="mm__item" data-mm-open><div class="mm__panel mm__panel--drop"><ul class="mm__list">'
+            + item(link('drop-before', '')) + item(link('drop-above', ' mm__link--above'))
+            + '</ul></div></li></ul></nav>');
+
+        assert.deepEqual(
+            ['bar-before', 'bar-above', 'drop-before', 'drop-above'].map((id) => computed(window, `#${id}`, 'width')),
+            ['20px', '30px', '18px', '24px'],
+        );
+    });
+});
+
+describe('a menu on a phone', () => {
+    const list = (opener: string): string => '<nav class="mm mm--bar-wide" data-mm-mobile="drill">'
+        + `<button class="mm__burger" id="burger"></button>${opener}<ul class="mm__bar"><li class="mm__item">`
+        + '<a class="mm__link" href="/bags.html">Bags</a><button class="mm__toggle" id="toggle"></button>'
+        + '<div class="mm__panel" data-mm-panel><a href="/totes.html">Totes</a></div></li></ul></nav>';
+    const shown = (window: Window, selector: string): boolean => computed(window, selector, 'display') !== 'none';
+
+    it('shows the list with every submenu once it is opened with no script, and neither before', () => {
+        const seen = (state: string): object => {
+            const window = page(400, ALL, list(`<details class="mm__open"${state}><summary>Menu</summary></details>`));
+            return { list: shown(window, '.mm__bar'), submenu: shown(window, '.mm__panel'), burger: shown(window, '#burger') };
+        };
+
+        assert.deepEqual(
+            { closed: seen(''), opened: seen(' open') },
+            {
+                closed: { list: false, submenu: false, burger: false },
+                opened: { list: true, submenu: true, burger: false },
+            },
+        );
+    });
+
+    it('stays closed until its script opens it, with the critical style alone', () => {
+        const window = page(400, [sheet('critical-wide.css')], list(''));
+
+        assert.deepEqual([shown(window, '.mm__bar'), shown(window, '#burger')], [false, true]);
+    });
+
+    it('leaves room for the bottom bar at the foot of the page, and none where the menu is a bar', () => {
+        const room = (width: number): string =>
+            computed(page(width, ALL, '<nav class="mm mm__bottom mm--bar-wide"></nav>'), 'body', 'padding-bottom');
+
+        assert.match(room(799), /62px/);
+        assert.equal(room(800), '');
+    });
+});
 
 describe('the style generator', () => {
     it('writes a critical style for every breakpoint the bar may start at, and one full stylesheet', () => {
@@ -120,6 +239,37 @@ describe('the style generator', () => {
         );
     });
 
+    it('hides a part left off phones below the width its menu becomes a bar at, with the critical style alone', () => {
+        const part = '<nav class="mm mm--bar-wide"><div class="mm-hide-phone" id="part"></div></nav>';
+        const shown = (width: number): boolean => computed(
+            page(width, [sheet('critical-wide.css')], part),
+            '#part',
+            'display',
+        ) !== 'none';
+
+        assert.deepEqual(
+            { 'the last pixel below the bar': shown(799), 'the first pixel of the bar': shown(800) },
+            { 'the last pixel below the bar': false, 'the first pixel of the bar': true },
+        );
+    });
+
+    it('hides a part left off phones by its own menu\'s bar in the full stylesheet, whatever bars other menus have', () => {
+        const window = page(
+            900,
+            [sheet('menu.css')],
+            '<nav class="mm mm--bar-wide"><div class="mm-hide-phone" id="bar"></div></nav>'
+                + '<nav class="mm mm--bar-wider"><div class="mm-hide-phone" id="drawer"></div></nav>',
+        );
+
+        assert.deepEqual(
+            {
+                'in a menu that is a bar from 800': computed(window, '#bar', 'display') !== 'none',
+                'in a menu that is a drawer up to 1100': computed(window, '#drawer', 'display') !== 'none',
+            },
+            { 'in a menu that is a bar from 800': true, 'in a menu that is a drawer up to 1100': false },
+        );
+    });
+
     it('keeps a closed panel out of layout with the critical style alone', () => {
         const window = page(
             1200,
@@ -169,6 +319,7 @@ describe('the style generator', () => {
             'a width that is not a whole number of pixels': { m: 767.5 },
             'a width below one pixel': { m: 0 },
             'two breakpoints of one width': { m: 768, md: 768 },
+            'a breakpoint named as the phone screen every family has below its bar': { phone: 480, m: 768 },
         };
         for (const [label, table] of Object.entries(tables)) {
             it(label, () => {

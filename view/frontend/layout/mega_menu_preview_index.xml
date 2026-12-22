@@ -7,41 +7,72 @@
  */
 -->
 <!--
-The render of a menu's draft: a page of the store view, with the store view's own header around it — its logo, its
-search, its cart — and the draft in the place that header keeps for a menu. A mega menu is read against the header
-it drops out of, so a menu drawn on a blank sheet tells a person nothing about what their visitors will see.
-
-What stands between that header and the footer is the page the store view calls home, which the render asks the
-shop's own page building for; the handles of that page join these. The page layout named here is what a store view
-whose home page names none of its own is drawn with.
+The render of a menu's draft: the store view's own header — its logo, its search — and the draft in the place that
+header keeps for a menu, and nothing below it. A mega menu is read against the header it drops out of, so a menu
+drawn on a blank sheet tells a person nothing about what their visitors will see. The content, the footer, the
+bottom of a visitor's page and the copyright line a theme may move out of the footer only cost the render its time
+and the person their view of the menu, and the cart the header opens covers the menu it is read against. They are
+taken out by name, here, rather than by a page layout of this module's own: a page layout would join the list a shop
+picks the layout of every page from.
 
 The draft takes that place the way a published menu takes it, and the theme's own menu block is taken out of the
 layout: the published menu beside the draft would be read as part of the draft. A theme family whose header keeps
 its menu somewhere else puts the draft there by adding to this handle, as it adds to the handle of the published
 menu.
 
-The two blocks of the render declare themselves not cacheable, and one such block keeps the whole page out of the
-page cache however many blocks of the shop's own page ask to be kept: a draft changes while a person edits it, and
-a copy from a moment ago would be read as the draft.
+The foot of the drawer follows the draft as it follows a published menu, and the draft's bottom bar stands at the end
+of the page, as a published menu's does.
 
-After the page, the script that tells the screen showing this render what a person does in the menu. It is asked
-for here and nowhere else, so no page of the shop carries a script, a listener or an origin it has no use for.
+The blocks that print the draft declare themselves not cacheable, and one such block keeps the whole page out of the
+page cache: a draft changes while a person edits it, and a copy from a moment ago would be read as the draft.
+
+Nothing is drawn over the header and the menu either. The notices the platform prints at the start of the body are
+taken out by name; the container at the end of the body is taken out whole, so the notices and banners other modules
+place there are not drawn in the preview. What the platform's own themes keep there — a footer line, the catalogue's
+browser storage — has no part in a menu. The start of the body stays: it carries the module loader's configuration,
+without which no script of the page, the menu's own included, starts.
+
+After the page, in a container of this handle's own at the end of the page wrapper, the script that tells the screen
+showing this render what a person does in the menu. It is asked for here and nowhere else, so no page of the shop
+carries a script, a listener or an origin it has no use for. A theme family whose own scripts live at the end of the
+body moves the ones its header needs into that container by name.
 -->
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       layout="1column"
       xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
     <body>
         <referenceBlock name="catalog.topnav" remove="true"/>
+        <referenceBlock name="minicart" remove="true"/>
+        <referenceContainer name="main.content" remove="true"/>
+        <referenceContainer name="footer-container" remove="true"/>
+        <referenceBlock name="copyright" remove="true"/>
+        <referenceContainer name="page.bottom.container" remove="true"/>
         <referenceBlock name="store.menu">
             <block class="Hryvinskyi\MegaMenuFrontend\Block\Preview"
                    name="hryvinskyi.mega_menu.preview"
                    cacheable="false"
                    before="-"/>
+            <block class="Magento\Framework\View\Element\Template"
+                   name="hryvinskyi.mega_menu.drawer_foot"
+                   template="Hryvinskyi_MegaMenuFrontend::drawer-foot.phtml"
+                   after="hryvinskyi.mega_menu.preview">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Hryvinskyi\MegaMenuFrontend\ViewModel\DrawerFoot</argument>
+                </arguments>
+            </block>
         </referenceBlock>
-        <referenceContainer name="before.body.end">
-            <block class="Hryvinskyi\MegaMenuFrontend\Block\PreviewScript"
-                   name="hryvinskyi.mega_menu.preview.script"
-                   cacheable="false"/>
+        <referenceBlock name="cookie_notices" remove="true"/>
+        <referenceBlock name="global_notices" remove="true"/>
+        <referenceContainer name="before.body.end" remove="true"/>
+        <referenceContainer name="page.wrapper">
+            <container name="hryvinskyi.mega_menu.preview.end" after="-">
+                <block class="Hryvinskyi\MegaMenuFrontend\Block\PreviewBottomBar"
+                       name="hryvinskyi.mega_menu.preview.bottom_bar"
+                       cacheable="false"/>
+                <block class="Hryvinskyi\MegaMenuFrontend\Block\PreviewScript"
+                       name="hryvinskyi.mega_menu.preview.script"
+                       cacheable="false"/>
+            </container>
         </referenceContainer>
     </body>
 </page>

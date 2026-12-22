@@ -14,6 +14,7 @@ use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntries;
 use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntriesFactory;
 use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuNav;
 use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuNavFactory;
+use Magento\Customer\Api\Data\GroupInterface;
 
 /**
  * The view objects of one printing of a menu, each made on first use over the facts of that print
@@ -43,21 +44,29 @@ class PrintedViews
      * @param PrintedMenuFactory $prints
      * @param MenuNavFactory $navs
      * @param MenuEntriesFactory $entryViews
+     * @param OwnStylesInterface $ownStyles What brings the menu's own styles to the page
      * @param WrittenMenuInterface $menu The menu as the visit is shown it
      * @param string $idSuffix The suffix of this print's element ids; '' for none
      * @param string $submenusUrl The address the page asks the submenus from; '' when they are printed here
      * @param string $submenusKey The key the page's script keeps the submenus it is answered with under
      * @param bool $linksStylesheet Whether the print links the full stylesheet itself, right after its `nav`
+     * @param bool $inHeader Whether the menu is printed as the header's
+     * @param int $customerGroupId The customer group the menu is printed for
+     * @param bool $preview Whether the bar can change its breakpoint without reloading the page
      */
     public function __construct(
         private readonly PrintedMenuFactory $prints,
         private readonly MenuNavFactory $navs,
         private readonly MenuEntriesFactory $entryViews,
+        private readonly OwnStylesInterface $ownStyles,
         private readonly WrittenMenuInterface $menu,
         private readonly string $idSuffix = '',
         private readonly string $submenusUrl = '',
         private readonly string $submenusKey = '',
-        private readonly bool $linksStylesheet = false
+        private readonly bool $linksStylesheet = false,
+        private readonly bool $inHeader = false,
+        private readonly int $customerGroupId = GroupInterface::NOT_LOGGED_IN_ID,
+        private readonly bool $preview = false
     ) {
     }
 
@@ -68,7 +77,7 @@ class PrintedViews
      */
     public function nav(): MenuNav
     {
-        return $this->nav ??= $this->navs->create(['printed' => $this->printed()]);
+        return $this->nav ??= $this->navs->create(['printed' => $this->printed(), 'preview' => $this->preview]);
     }
 
     /**
@@ -89,11 +98,14 @@ class PrintedViews
     private function printed(): PrintedMenu
     {
         return $this->printed ??= $this->prints->create([
+            'ownStyles' => $this->ownStyles,
             'menu' => $this->menu,
             'idSuffix' => $this->idSuffix,
             'submenusUrl' => $this->submenusUrl,
             'submenusKey' => $this->submenusKey,
             'linksStylesheet' => $this->linksStylesheet,
+            'inHeader' => $this->inHeader,
+            'customerGroupId' => $this->customerGroupId,
         ]);
     }
 }

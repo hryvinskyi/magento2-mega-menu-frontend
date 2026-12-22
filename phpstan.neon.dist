@@ -14,6 +14,7 @@ parameters:
         - Test/phpstan/generated/PrintedMenuFactory.stub
         - Test/phpstan/generated/MenuNavFactory.stub
         - Test/phpstan/generated/MenuEntriesFactory.stub
+        - Test/phpstan/generated/MenuBottomBarFactory.stub
         - Test/phpstan/generated/MenuPanelsFactory.stub
         - Test/phpstan/generated/BlockPartsFactory.stub
         - Test/phpstan/generated/TemplateFactory.stub

@@ -8,6 +8,35 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <preference for="Hryvinskyi\MegaMenuApi\Api\Click\ClickConsentStatusInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Click\ClickPolicy"/>
+    <!-- What a page may report about its menu: a kind of message by the field that only it carries -->
+    <virtualType name="HryvinskyiMegaMenuClickInbox" type="Hryvinskyi\MegaMenuFrontend\Model\Click\Inbox">
+        <arguments>
+            <argument name="receipts" xsi:type="array">
+                <item name="link" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Click\ClickReceipt</item>
+                <item name="openings" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Click\OpeningReceipt</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuFrontend\Controller\Click\Index">
+        <arguments>
+            <argument name="inbox" xsi:type="object">HryvinskyiMegaMenuClickInbox</argument>
+        </arguments>
+    </type>
+    <!-- The page of a search's results reports the search through an address of its own -->
+    <virtualType name="HryvinskyiMegaMenuSearchInbox" type="Hryvinskyi\MegaMenuFrontend\Model\Click\Inbox">
+        <arguments>
+            <argument name="receipts" xsi:type="array">
+                <item name="search" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Click\SearchReceipt</item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuFrontend\Controller\Search\Index">
+        <arguments>
+            <argument name="inbox" xsi:type="object">HryvinskyiMegaMenuSearchInbox</argument>
+        </arguments>
+    </type>
     <!-- How each kind of block of a panel is printed: a module adds a kind with an item named after it -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\BlockRenderers">
         <arguments>
@@ -18,6 +47,7 @@
                 <item name="products" xsi:type="object">HryvinskyiMegaMenuProductsBlockRenderer</item>
                 <item name="banner" xsi:type="object">HryvinskyiMegaMenuBannerBlockRenderer</item>
                 <item name="cms" xsi:type="object">HryvinskyiMegaMenuCmsBlockRenderer</item>
+                <item name="nothing" xsi:type="object">HryvinskyiMegaMenuNothingBlockRenderer</item>
             </argument>
         </arguments>
     </type>
@@ -76,9 +106,27 @@
         </arguments>
     </virtualType>
 
+    <!-- A block with nothing to show, for the person editing the menu -->
+    <virtualType name="HryvinskyiMegaMenuNothingBlockRenderer"
+                 type="Hryvinskyi\MegaMenuFrontend\ViewModel\Block\TemplateBlockRenderer">
+        <arguments>
+            <argument name="kind" xsi:type="string">nothing</argument>
+            <argument name="template" xsi:type="string">Hryvinskyi_MegaMenuFrontend::menu/block/nothing.phtml</argument>
+        </arguments>
+    </virtualType>
+
     <!-- The products a menu prints are read with one collection -->
     <preference for="Hryvinskyi\MegaMenuFrontend\Model\Render\Product\ProductsReaderInterface"
                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\Product\Adapter\ProductCollectionReader"/>
+
+    <!-- The colours a product card names: the attribute that holds a product's colour in this shop -->
+    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Render\Product\ProductColoursReaderInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Render\Product\Adapter\IndexedColoursReader"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\Product\Adapter\IndexedColoursReader">
+        <arguments>
+            <argument name="attributeCode" xsi:type="string">color</argument>
+        </arguments>
+    </type>
 
     <!-- What each theme family brings for the menu: a module adds an item named after the family's code -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\FamilyPresentations">
@@ -114,7 +162,47 @@
                 <item name="xl" xsi:type="number">1440</item>
             </argument>
             <argument name="barFrom" xsi:type="string">m</argument>
+            <argument name="breakpointsSentence" xsi:type="string" translate="true">%1: %2; a bar from %3.</argument>
             <argument name="defaultAdapter" xsi:type="string">requirejs</argument>
+            <argument name="colours" xsi:type="array">
+                <item name="ink" xsi:type="string">#333333</item>
+                <item name="bar" xsi:type="string">#ffffff</item>
+                <item name="panel" xsi:type="string">#ffffff</item>
+                <item name="soft" xsi:type="string">#6d6d6d</item>
+                <item name="accent" xsi:type="string">#c4281c</item>
+            </argument>
+            <argument name="barType" xsi:type="object">HryvinskyiMegaMenuStandardBarType</argument>
+        </arguments>
+    </virtualType>
+
+    <!--
+        The bar as the storefront's styles draw it on these themes: their base font at the weight the bar's links use,
+        the bar's own measures, and the room of a bar 1280 wide whose 20 of gutter on each side is the only room
+        the theme's navigation takes away.
+    -->
+    <virtualType name="HryvinskyiMegaMenuStandardBarType" type="Hryvinskyi\MegaMenuFrontend\Model\Storefront\BarType">
+        <arguments>
+            <argument name="fontFamily" xsi:type="string">'Open Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif</argument>
+            <argument name="fontFile" xsi:type="string">fonts/opensans/semibold/opensans-600.woff2</argument>
+            <argument name="openMark" xsi:type="string">▾</argument>
+            <argument name="outsideMark" xsi:type="string">↗</argument>
+            <argument name="measures" xsi:type="array">
+                <item name="weight" xsi:type="number">600</item>
+                <item name="size" xsi:type="number">14</item>
+                <item name="capsSize" xsi:type="number">12.5</item>
+                <item name="letterSpacing" xsi:type="number">0</item>
+                <item name="capsLetterSpacing" xsi:type="number">0.09</item>
+                <item name="gap" xsi:type="number">28</item>
+                <item name="toggleWidth" xsi:type="number">24</item>
+                <item name="openMarkGap" xsi:type="number">6</item>
+                <item name="outsideMarkGap" xsi:type="number">4</item>
+                <item name="badgeBase" xsi:type="number">18</item>
+                <item name="badgeSize" xsi:type="number">10</item>
+                <item name="badgeWeight" xsi:type="number">600</item>
+                <item name="badgeLetterSpacing" xsi:type="number">0.06</item>
+                <item name="maxWidth" xsi:type="number">1280</item>
+                <item name="sideRoom" xsi:type="number">40</item>
+            </argument>
         </arguments>
     </virtualType>
 
@@ -131,6 +219,29 @@
         </arguments>
     </virtualType>
 
+    <!--
+        A theme that states widths of its own for its family's breakpoints gets the menu's styles with those widths,
+        wherever a style is published, and a deploy that shares files between themes publishes them for it apart.
+    -->
+    <virtualType name="AssetPreProcessorPool">
+        <arguments>
+            <argument name="preprocessors" xsi:type="array">
+                <item name="css" xsi:type="array">
+                    <item name="mega_menu_theme_widths" xsi:type="array">
+                        <item name="class" xsi:type="string">Hryvinskyi\MegaMenuFrontend\Model\Asset\ThemeWidths</item>
+                    </item>
+                </item>
+            </argument>
+        </arguments>
+    </virtualType>
+    <type name="Magento\Deploy\Package\Package">
+        <arguments>
+            <argument name="preProcessors" xsi:type="array">
+                <item name="mega_menu_own_styles" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Asset\OwnStylesInPackage</item>
+            </argument>
+        </arguments>
+    </type>
+
     <!-- The scripts that open and close the menu: the library's module loader starts it, or nothing does -->
     <type name="Hryvinskyi\MegaMenu\Model\Storefront\ScriptAdapters">
         <arguments>
@@ -145,6 +256,7 @@
         <arguments>
             <argument name="code" xsi:type="string">requirejs</argument>
             <argument name="label" xsi:type="string" translate="true">RequireJS (Luma)</argument>
+            <argument name="nameInSentence" xsi:type="string" translate="true">a RequireJS module</argument>
         </arguments>
     </virtualType>
     <virtualType name="HryvinskyiMegaMenuNoScriptAdapter"
@@ -152,6 +264,7 @@
         <arguments>
             <argument name="code" xsi:type="string">none</argument>
             <argument name="label" xsi:type="string" translate="true">None</argument>
+            <argument name="nameInSentence" xsi:type="string" translate="true">CSS alone, on hover and on focus</argument>
         </arguments>
     </virtualType>
 
@@ -228,6 +341,22 @@
         </arguments>
     </type>
 
+    <!--
+        A menu's own styles: what each kind of part's own design prints, and, for a published menu, a link to its
+        own stylesheet before its nav. The render of a draft prints the draft's styles into the page instead.
+    -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\MenuOwnStyles">
+        <arguments>
+            <argument name="parts" xsi:type="array">
+                <item name="entry" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Render\OwnStyles\EntryStyles</item>
+                <item name="column" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Render\OwnStyles\ColumnStyles</item>
+                <item name="block" xsi:type="object">Hryvinskyi\MegaMenuFrontend\Model\Render\OwnStyles\BlockStyles</item>
+            </argument>
+        </arguments>
+    </type>
+    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Render\OwnStylesInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Render\LinkedOwnStyles"/>
+
     <!-- Each print renders its partials through a block of its own -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\Partials" shared="false"/>
 
@@ -236,17 +365,8 @@
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\ViewedPage" shared="false"/>
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\AddressedPage" shared="false"/>
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenusAnswer" shared="false"/>
-    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAnswer" shared="false"/>
-    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewedHomePage" shared="false"/>
-
-    <!--
-        The page a menu's draft is shown in: the page the store view calls home, which is the one every visitor of
-        it reaches first and therefore the one a person judging a menu wants to see it on. A render of another page
-        of the shop is another answer to this question, and the route that reads the address does not change to
-        learn of it.
-    -->
-    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewedPageInterface"
-                type="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewedHomePage"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\StylesAnswer" shared="false"/>
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewFragment" shared="false"/>
 
     <!--
         The address a menu's draft is rendered at. The screen that edits a menu writes one, and this module answers
@@ -272,6 +392,13 @@
     </type>
     <virtualType name="HryvinskyiMegaMenuStorefrontUrl" type="Magento\Framework\Url" shared="false"/>
 
+    <!-- The parts a render hid are printed inside a script element: its JSON escapes what could close it -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewScriptTag">
+        <arguments>
+            <argument name="serializer" xsi:type="object">Magento\Framework\Serialize\Serializer\JsonHexTag</argument>
+        </arguments>
+    </type>
+
     <!-- A menu block prints into the page being viewed; the answer of its submenus gives the page its address names -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\MenuState">
         <arguments>
@@ -280,16 +407,137 @@
     </type>
 
     <!--
-        The layouts the header's published menu is not placed in: the submenus a page's script asks for, which is no
-        page at all, and the render of a draft, which is a page of the shop whose header shows the draft instead —
-        the published menu there would be read as part of the draft, and finding it would write the store view's menu
-        where it is not written yet. The render's own layout puts the draft in the header's place.
+        The layouts the header's published menu is not placed in: the submenus a page's script asks for and a menu's
+        own stylesheet, which are no pages at all, and the render of a draft, which is a page of the shop whose
+        header shows the draft instead — the published menu there would be read as part of the draft, and finding it
+        would write the store view's menu where it is not written yet. The render's own layout puts the draft in the
+        header's place.
     -->
     <type name="Hryvinskyi\MegaMenuFrontend\Model\Placement\HeaderMenu">
         <arguments>
             <argument name="notPages" xsi:type="array">
+                <item name="click" xsi:type="string">mega_menu_click_index</item>
+                <item name="search" xsi:type="string">mega_menu_search_index</item>
                 <item name="submenus" xsi:type="string">mega_menu_submenus_index</item>
+                <item name="styles" xsi:type="string">mega_menu_styles_index</item>
                 <item name="preview" xsi:type="string">mega_menu_preview_index</item>
+            </argument>
+        </arguments>
+    </type>
+
+    <!--
+        The links of the bottom bar, in this order: a module adds a link with an item. A link to a page is one of the
+        route link, with the phrase it shows (translated where the storefront prints it) and the name of its drawing;
+        the Menu link is the button that opens the menu's drawer. Search leads to the advanced search page, which is
+        a page of the catalogue search module itself, since a theme's own search field is the theme's markup.
+    -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\BottomBarLinks">
+        <arguments>
+            <argument name="links" xsi:type="array">
+                <item name="home" xsi:type="object">HryvinskyiMegaMenuBottomBarHome</item>
+                <item name="menu" xsi:type="object">HryvinskyiMegaMenuBottomBarMenu</item>
+                <item name="search" xsi:type="object">HryvinskyiMegaMenuBottomBarSearch</item>
+                <item name="account" xsi:type="object">HryvinskyiMegaMenuBottomBarAccount</item>
+                <item name="bag" xsi:type="object">HryvinskyiMegaMenuBottomBarBag</item>
+            </argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuBottomBarHome"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\BottomBar\RouteLink">
+        <arguments>
+            <argument name="code" xsi:type="string">home</argument>
+            <argument name="label" xsi:type="string" translate="true">Home</argument>
+            <argument name="icon" xsi:type="string">home</argument>
+            <argument name="route" xsi:type="string"/>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuBottomBarMenu"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\BottomBar\DrawerButton">
+        <arguments>
+            <argument name="code" xsi:type="string">menu</argument>
+            <argument name="label" xsi:type="string" translate="true">Menu</argument>
+            <argument name="icon" xsi:type="string">menu</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuBottomBarSearch"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\BottomBar\RouteLink">
+        <arguments>
+            <argument name="code" xsi:type="string">search</argument>
+            <argument name="label" xsi:type="string" translate="true">Search</argument>
+            <argument name="icon" xsi:type="string">search</argument>
+            <argument name="route" xsi:type="string">catalogsearch/advanced</argument>
+            <argument name="opensSearch" xsi:type="boolean">true</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuBottomBarAccount"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\BottomBar\RouteLink">
+        <arguments>
+            <argument name="code" xsi:type="string">account</argument>
+            <argument name="label" xsi:type="string" translate="true">Account</argument>
+            <argument name="icon" xsi:type="string">person</argument>
+            <argument name="route" xsi:type="string">customer/account</argument>
+        </arguments>
+    </virtualType>
+    <virtualType name="HryvinskyiMegaMenuBottomBarBag"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\BottomBar\RouteLink">
+        <arguments>
+            <argument name="code" xsi:type="string">bag</argument>
+            <argument name="label" xsi:type="string" translate="true">Bag</argument>
+            <argument name="icon" xsi:type="string">shopping_bag</argument>
+            <argument name="route" xsi:type="string">checkout/cart</argument>
+            <argument name="showsCartCount" xsi:type="boolean">true</argument>
+        </arguments>
+    </virtualType>
+
+    <!--
+        The icon set the menu draws its icons from, in every theme. Another module names another set in its own di.xml.
+        The argument "glyphs" says, for each set, which of its glyphs an icon is where the set has no glyph of the
+        icon's name or another picture under it. The package's lucide set answers the other names of the menu, but its
+        bolt is a hardware bolt, its person a standing figure, and it has no language. An icon chosen from a set is
+        drawn from that set by its own name, whatever stands here. The menu drawn with lucide has:
+
+        <argument name="set" xsi:type="string">lucide</argument>
+        <argument name="glyphs" xsi:type="array">
+            <item name="lucide" xsi:type="array">
+                <item name="bolt" xsi:type="string">zap</item>
+                <item name="person" xsi:type="string">user</item>
+                <item name="language" xsi:type="string">globe</item>
+            </item>
+        </argument>
+    -->
+    <type name="Hryvinskyi\MegaMenuFrontend\Model\Render\PartIconDrawings">
+        <arguments>
+            <argument name="set" xsi:type="string">material-symbols-outlined</argument>
+        </arguments>
+    </type>
+    <virtualType name="HryvinskyiMegaMenuFilledIconDrawings"
+                 type="Hryvinskyi\MegaMenuFrontend\Model\Render\PartIconDrawings">
+        <arguments>
+            <argument name="set" xsi:type="string">material-symbols-filled</argument>
+        </arguments>
+    </virtualType>
+    <type name="Hryvinskyi\MegaMenuFrontend\ViewModel\MenuBottomBar">
+        <arguments>
+            <argument name="chosenDrawings" xsi:type="object">HryvinskyiMegaMenuFilledIconDrawings</argument>
+        </arguments>
+    </type>
+
+    <!--
+        Whether every top of the bar with a submenu opens it from the keyboard and by touch, and what the pictures of
+        a panel cost a visitor, are facts of what the storefront prints, so the storefront adds those checks to the
+        checks of the written menu.
+    -->
+    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Check\PrintedPicturesInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Check\StorefrontPictures"/>
+    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Check\PictureBytesInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Check\Adapter\MediaPictureBytes"/>
+    <preference for="Hryvinskyi\MegaMenuFrontend\Model\Check\EntryMarkupInterface"
+                type="Hryvinskyi\MegaMenuFrontend\Model\Check\StorefrontEntryMarkup"/>
+    <type name="Hryvinskyi\MegaMenu\Model\Check\WrittenMenuChecks">
+        <arguments>
+            <argument name="checks" xsi:type="array">
+                <item name="picture_weight" xsi:type="object" sortOrder="50">Hryvinskyi\MegaMenuFrontend\Model\Check\PictureWeight</item>
+                <item name="keyboard_openers" xsi:type="object" sortOrder="60">Hryvinskyi\MegaMenuFrontend\Model\Check\KeyboardOpeners</item>
             </argument>
         </arguments>
     </type>

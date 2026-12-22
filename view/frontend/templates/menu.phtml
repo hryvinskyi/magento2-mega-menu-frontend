@@ -9,14 +9,9 @@ use Hryvinskyi\MegaMenuFrontend\Api\MenuPrintInterface;
 use Magento\Framework\Escaper;
 
 /**
- * The menu's navigation: the Design as attributes, the attributes the script adapter needs, the script's config,
- * the menu's own button for the drawer, and the bar, each entry printed by its partial. Before it, the critical
- * style, so it is part of the printed menu wherever that is kept; after it, the link to the full stylesheet when
- * this print links it itself, then what starts the script adapter.
- *
- * An adapter's attribute names arrive checked to be plain attribute names the `nav` does not carry already; they
- * are printed as they are, since escaping would turn characters such as `@` and `:` into entities that an
- * attribute name does not decode. Their values are escaped.
+ * The menu's navigation, printed by its own partial. Before it, the critical style and what brings the menu's own
+ * styles, so they are part of the printed menu wherever that is kept; after it, the bottom bar and the link to the full
+ * stylesheet of a menu that brings them itself, then what starts the script adapter.
  *
  * @var MenuPrintInterface $block
  * @var Escaper $escaper
@@ -29,27 +24,8 @@ if ($view === null || $entries === null) {
 }
 ?>
 <?= /* @noEscape */ $view->renderCriticalStyle() ?>
-<nav class="<?= $escaper->escapeHtmlAttr($view->getClasses()) ?>"
-     aria-label="<?= $escaper->escapeHtmlAttr($view->getName()) ?>"
-     data-mm="<?= $escaper->escapeHtmlAttr($view->getMenuCode()) ?>"
-     data-mm-trigger="<?= $escaper->escapeHtmlAttr($view->getTrigger()) ?>"
-     data-mm-mobile="<?= $escaper->escapeHtmlAttr($view->getMobile()) ?>"
-     data-mm-anim="<?= $escaper->escapeHtmlAttr($view->getAnimation()) ?>"
-    <?php foreach ($view->getRootAttributes() as $name => $value): ?>
-        <?= /* @noEscape */ $name ?>="<?= $escaper->escapeHtmlAttr($value) ?>"
-    <?php endforeach; ?>>
-    <script type="application/json" data-mm-config><?= /* @noEscape */ $view->getConfig() ?></script>
-    <?php if ($view->hasBurger()): ?>
-        <button type="button" class="mm__burger" aria-expanded="false"
-                aria-controls="<?= $escaper->escapeHtmlAttr($view->getBarId()) ?>">
-            <span class="mm__sr"><?= $escaper->escapeHtml(__('Menu')) ?></span>
-        </button>
-    <?php endif; ?>
-    <ul class="mm__bar" id="<?= $escaper->escapeHtmlAttr($view->getBarId()) ?>">
-        <?php foreach ($entries->getEntries() as $entry): ?>
-            <?= /* @noEscape */ $entries->render($entry) ?>
-        <?php endforeach; ?>
-    </ul>
-</nav>
+<?= /* @noEscape */ $view->renderOwnStyles() ?>
+<?= /* @noEscape */ $view->renderNav($entries) ?>
+<?= /* @noEscape */ $view->renderBottomBarBeside() ?>
 <?= /* @noEscape */ $view->renderStylesheet() ?>
 <?= /* @noEscape */ $view->renderBootstrap() ?>

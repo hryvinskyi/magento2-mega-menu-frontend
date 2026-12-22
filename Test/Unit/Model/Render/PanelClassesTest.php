@@ -23,7 +23,7 @@ use PHPUnit\Framework\TestCase;
 class PanelClassesTest extends TestCase
 {
     private const WIDTHS = ['family' => ['l' => 4, 'xl' => 6], 'other' => ['l' => 2]];
-    private const HIDDEN = ['family' => ['xl'], 'other' => ['m']];
+    private const HIDDEN = ['family' => ['phone', 'xl'], 'other' => ['m']];
 
     /**
      * @return array<string, array{array<string, array<string, int>>, array<string, list<string>>, string|null, string}>
@@ -35,7 +35,7 @@ class PanelClassesTest extends TestCase
                 self::WIDTHS,
                 self::HIDDEN,
                 'family',
-                'mm__col mm-w-3 mm-w-l-4 mm-w-xl-6 mm-hide-xl',
+                'mm__col mm-w-3 mm-w-l-4 mm-w-xl-6 mm-hide-phone mm-hide-xl',
             ],
             'widths and screens stored only for another breakpoint set' => [
                 ['other' => ['l' => 2]],
@@ -78,7 +78,10 @@ class PanelClassesTest extends TestCase
     public static function blocks(): array
     {
         return [
-            "the screens of the store view's breakpoint set" => ['family', 'mm__block mm__block--banner mm-hide-xl'],
+            "the screens of the store view's breakpoint set" => [
+                'family',
+                'mm__block mm__block--banner mm-hide-phone mm-hide-xl',
+            ],
             'a store view without a theme family' => [null, 'mm__block mm__block--banner'],
         ];
     }

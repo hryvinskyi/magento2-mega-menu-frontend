@@ -20,8 +20,9 @@ use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
  *
  * The first block asked for makes one read of the products of every block of its kind in the menu — a tabbed
  * submenu can hold such a block in every tab — and each block then gets its products in the order it names them,
- * without those that can no longer be shown. The read is kept for the menu being printed, so the next print, of
- * another menu or of the same menu in another request, reads its own.
+ * without those that can no longer be shown. The colours of all of them are read together too, the first time a
+ * block asks for them. Both reads are kept for the menu being printed, so the next print, of another menu or of the
+ * same menu in another request, reads its own.
  */
 class ShownProducts implements ResetAfterRequestInterface
 {
@@ -43,11 +44,18 @@ class ShownProducts implements ResetAfterRequestInterface
     private array $products = [];
 
     /**
+     * @var array<int, list<string>>|null By product id; null until a block asks for them
+     */
+    private ?array $colours = null;
+
+    /**
      * @param ProductsReaderInterface $reader
+     * @param ProductColoursReaderInterface $coloursReader
      * @param MenuBlocks $blocks
      */
     public function __construct(
         private readonly ProductsReaderInterface $reader,
+        private readonly ProductColoursReaderInterface $coloursReader,
         private readonly MenuBlocks $blocks
     ) {
     }
@@ -62,19 +70,32 @@ class ShownProducts implements ResetAfterRequestInterface
      */
     public function of(WrittenMenuInterface $menu, WrittenBlockInterface $block, int $customerGroupId): array
     {
-        if ($menu !== $this->menu || $customerGroupId !== $this->customerGroupId) {
-            $this->menu = $menu;
-            $this->customerGroupId = $customerGroupId;
-            $this->products = $this->read($menu, $block->getKind(), $customerGroupId);
-        }
+        $products = $this->productsOf($menu, $block->getKind(), $customerGroupId);
         $shown = [];
         foreach ($this->idsOf($block) as $id) {
-            if (isset($this->products[$id])) {
-                $shown[] = $this->products[$id];
+            if (isset($products[$id])) {
+                $shown[] = $products[$id];
             }
         }
 
         return $shown;
+    }
+
+    /**
+     * Get the colours of the products the print shows
+     *
+     * @param WrittenMenuInterface $menu The menu being printed
+     * @param WrittenBlockInterface $block A block of the menu
+     * @param int $customerGroupId The group whose prices are printed
+     * @return array<int, list<string>> By product id, the names of its colours; a product with none is left out
+     */
+    public function coloursOf(WrittenMenuInterface $menu, WrittenBlockInterface $block, int $customerGroupId): array
+    {
+        $products = $this->productsOf($menu, $block->getKind(), $customerGroupId);
+
+        return $this->colours ??= $products === []
+            ? []
+            : $this->coloursReader->read(array_keys($products), $menu->getHead()->getStoreId());
     }
 
     /**
@@ -85,6 +106,27 @@ class ShownProducts implements ResetAfterRequestInterface
         $this->menu = null;
         $this->customerGroupId = null;
         $this->products = [];
+        $this->colours = null;
+    }
+
+    /**
+     * The products of every block of a kind in the menu, read once for the print
+     *
+     * @param WrittenMenuInterface $menu
+     * @param string $kind
+     * @param int $customerGroupId
+     * @return array<int, Product> By id
+     */
+    private function productsOf(WrittenMenuInterface $menu, string $kind, int $customerGroupId): array
+    {
+        if ($menu !== $this->menu || $customerGroupId !== $this->customerGroupId) {
+            $this->menu = $menu;
+            $this->customerGroupId = $customerGroupId;
+            $this->products = $this->read($menu, $kind, $customerGroupId);
+            $this->colours = null;
+        }
+
+        return $this->products;
     }
 
     /**

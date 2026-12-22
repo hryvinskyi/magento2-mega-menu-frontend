@@ -10,13 +10,15 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\ViewModel\Block;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\BlockViewInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\PicturedBlockInterface;
 
 /**
  * A banner: its picture, the kicker above its heading and the call to action below it, in its tone
  *
  * The banner's heading is the written block's title, printed inside the banner rather than above it.
  */
-class BannerRenderer extends TemplateBlockRenderer
+class BannerRenderer extends TemplateBlockRenderer implements PicturedBlockInterface
 {
     private const BANNER = 'mm__banner';
     private const TONE = 'tone';
@@ -32,6 +34,30 @@ class BannerRenderer extends TemplateBlockRenderer
         $tone = $this->text($part, self::TONE);
 
         return $tone === '' ? self::BANNER : self::BANNER . ' ' . self::BANNER . '--' . $tone;
+    }
+
+    /**
+     * Get the attributes of the banner's picture
+     *
+     * @param WrittenBlockInterface $part
+     * @param BlockViewInterface $view
+     * @return array<string, string> Attribute name → value, not yet escaped; empty for a banner without a picture
+     */
+    public function getPicture(WrittenBlockInterface $part, BlockViewInterface $view): array
+    {
+        $picture = $part->getPicture();
+
+        return $picture === null ? [] : $view->getPicture($picture);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function getPictures(WrittenBlockInterface $part, BlockViewInterface $view): array
+    {
+        $picture = $this->getPicture($part, $view);
+
+        return $picture === [] ? [] : [$picture];
     }
 
     /**

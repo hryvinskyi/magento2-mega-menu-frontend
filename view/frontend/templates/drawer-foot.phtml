@@ -1,0 +1,57 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuFrontend\ViewModel\DrawerFoot;
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/**
+ * The foot of the menu's drawer, under its list: the way to the account or to signing in, then the language and the
+ * currency the shop is read in. Where there is another to change to, that line opens the lists of them, with no script.
+ *
+ * @var Template $block
+ * @var Escaper $escaper
+ */
+
+$foot = $block->getData('view_model');
+if (!$foot instanceof DrawerFoot) {
+    return;
+}
+$lists = $foot->getLists();
+?>
+<div class="mm mm__foot">
+    <a class="mm__foot-row" href="<?= $escaper->escapeUrl($foot->getAccountUrl()) ?>">
+        <?= /* @noEscape */ $foot->getDrawing('person') ?>
+        <span><?= $escaper->escapeHtml($foot->getAccountLabel()) ?></span>
+    </a>
+    <?php if ($lists === []): ?>
+        <span class="mm__foot-row">
+            <?= /* @noEscape */ $foot->getDrawing('language') ?>
+            <span><?= $escaper->escapeHtml($foot->getLocaleText()) ?></span>
+        </span>
+    <?php else: ?>
+        <details class="mm__foot-choice">
+            <summary class="mm__foot-row">
+                <?= /* @noEscape */ $foot->getDrawing('language') ?>
+                <span><?= $escaper->escapeHtml($foot->getLocaleText()) ?></span>
+            </summary>
+            <?php foreach ($lists as $list): ?>
+                <p class="mm__title"><?= $escaper->escapeHtml($list['label']) ?></p>
+                <ul class="mm__foot-list" aria-label="<?= $escaper->escapeHtmlAttr($list['label']) ?>"
+                    data-mm-choice="<?= $escaper->escapeHtmlAttr($list['code']) ?>">
+                    <?php foreach ($list['choices'] as $choice): ?>
+                        <li>
+                            <a href="<?= $escaper->escapeUrl($choice['url']) ?>" rel="nofollow"
+                                <?php if ($choice['current']): ?>aria-current="true"<?php endif; ?>
+                            ><?= $escaper->escapeHtml($choice['label']) ?></a>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endforeach; ?>
+        </details>
+    <?php endif; ?>
+</div>

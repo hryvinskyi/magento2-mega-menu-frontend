@@ -10,8 +10,11 @@ use Hryvinskyi\MegaMenuFrontend\Api\SubmenuViewInterface;
 use Magento\Framework\Escaper;
 
 /**
- * A tabbed submenu: the list of its tabs, each the link to its category with its count, then one panel per tab
- * holding its columns, the first tab selected and its panel the only one shown
+ * A tabbed submenu: the list of its tabs, named after the entry, each the link to its category with its count, then
+ * one panel per tab holding its columns, the first tab selected and its panel the only one shown
+ *
+ * The menu's script shows a tab's panel on a click, so the panel ends with the link to the tab's category unless one
+ * of its blocks prints it. Without a script a tab is the link it is, and the styles show every panel.
  *
  * On a screen where the menu is a drawer the list of tabs is what a visitor gets, as links; the styles show no tab
  * panel there.
@@ -23,7 +26,8 @@ use Magento\Framework\Escaper;
 
 $tabs = $entry->getSubmenu()?->getTabs() ?? [];
 ?>
-<ul class="mm__tabs" role="tablist">
+<ul class="mm__tabs" role="tablist" aria-orientation="vertical"
+    aria-label="<?= $escaper->escapeHtmlAttr($entry->getTitle()) ?>">
     <?php foreach ($tabs as $index => $tab): ?>
         <?php
         $tabLink = $tab->getLink();
@@ -36,6 +40,7 @@ $tabs = $entry->getSubmenu()?->getTabs() ?? [];
                aria-selected="<?= $index === 0 ? 'true' : 'false' ?>"
                 <?php if ($tabLink !== null): ?>
                     href="<?= $escaper->escapeUrl($tabLink->getUrl()) ?>"
+                    data-mm-link="<?= $escaper->escapeHtmlAttr($tab->getKey()) ?>"
                     <?php if ($tabLink->getTarget() !== ''): ?>
                         data-mm-target="<?= $escaper->escapeHtmlAttr($tabLink->getTarget()) ?>"
                     <?php endif; ?>
@@ -48,9 +53,21 @@ $tabs = $entry->getSubmenu()?->getTabs() ?? [];
     <?php endforeach; ?>
 </ul>
 <?php foreach ($tabs as $index => $tab): ?>
+    <?php
+    $page = $tab->getLink();
+    $allText = $view->getTabAllText($tab);
+    ?>
     <div class="mm__tabpanel" role="tabpanel"
          id="<?= $escaper->escapeHtmlAttr($view->getTabPanelId($tab)) ?>"
          aria-labelledby="<?= $escaper->escapeHtmlAttr($view->getTabId($tab)) ?>"
         <?php if ($index !== 0): ?>hidden<?php endif; ?>
-    ><?= /* @noEscape */ $view->renderColumns($tab->getColumns()) ?></div>
+    ><?= /* @noEscape */ $view->renderColumns($tab->getColumns()) ?><?php if ($page !== null && $allText !== ''): ?>
+        <a class="mm__more"
+           href="<?= $escaper->escapeUrl($page->getUrl()) ?>"
+           data-mm-link="<?= $escaper->escapeHtmlAttr($tab->getKey()) ?>"
+            <?php if ($page->getTarget() !== ''): ?>
+                data-mm-target="<?= $escaper->escapeHtmlAttr($page->getTarget()) ?>"
+            <?php endif; ?>
+        ><?= $escaper->escapeHtml($allText) ?></a>
+    <?php endif; ?></div>
 <?php endforeach; ?>

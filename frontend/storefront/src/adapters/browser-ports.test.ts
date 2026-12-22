@@ -23,6 +23,7 @@ describe('the session store', () => {
         };
 
         assert.equal(sessionStore(refusing).read('mega-menu'), null);
+        assert.doesNotThrow(() => sessionStore(refusing).prune('mega-menu', () => true));
     });
 
     it('drops a write the storage refuses, as when it is full', () => {
@@ -32,10 +33,32 @@ describe('the session store', () => {
                 setItem: () => {
                     throw new Error('QuotaExceededError');
                 },
+                removeItem: () => undefined,
+                key: () => null,
+                length: 0,
             },
         };
 
         assert.doesNotThrow(() => sessionStore(full).write('mega-menu', 'x'));
+    });
+
+    it('removes every stale entry under a name, and none of the others', () => {
+        const values = new Map([['menu:a', 'old'], ['menu:b', 'old'], ['menu:c', 'new'], ['cart', 'old']]);
+        const window = {
+            sessionStorage: {
+                getItem: (name: string) => values.get(name) ?? null,
+                setItem: (name: string, value: string) => void values.set(name, value),
+                removeItem: (name: string) => void values.delete(name),
+                key: (index: number) => Array.from(values.keys())[index] ?? null,
+                get length(): number {
+                    return values.size;
+                },
+            },
+        };
+
+        sessionStore(window).prune('menu:', (raw) => raw === 'old');
+
+        assert.deepEqual(Array.from(values.keys()), ['menu:c', 'cart']);
     });
 });
 

@@ -20,9 +20,9 @@ use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenPictureInterface;
  *
  * The template receives one as `$view`, beside the written block as `$part` and the kind's renderer as `$renderer`;
  * the methods a renderer calls on it take the same object. It answers for the one printing it belongs to: the menu
- * being printed and its store view, the name a block's own ids end with, the classes of a link, the words of an
- * "All …" link, and the pictures of the parts the block shows — each marked for lazy loading when the menu's
- * pictures wait until their panel first opens.
+ * being printed, its store view and the customer group it is printed for, the name a block's own ids end with, the classes of a link, the classes and the
+ * words of an "All …" link, and the pictures of the parts the block shows — each marked for lazy loading when the
+ * menu's pictures wait until their panel first opens.
  *
  * @api
  */
@@ -43,6 +43,13 @@ interface BlockViewInterface
     public function getStoreId(): int;
 
     /**
+     * Get the customer group the menu is printed for: the visitor's own, or in a preview the one chosen there
+     *
+     * @return int
+     */
+    public function getCustomerGroupId(): int;
+
+    /**
      * Get the name of a block within the page, which the ids of what the block prints end with
      *
      * @param WrittenBlockInterface $block
@@ -59,7 +66,16 @@ interface BlockViewInterface
     public function getLinkClasses(WrittenLinkInterface $link): string;
 
     /**
-     * Get the text of the link that leads to an entry's own target, "All ‹title›"
+     * Get the classes of the "All …" link a block ends with, marked when the head of its panel leads to the same page
+     *
+     * @param WrittenLinkInterface $link
+     * @return string
+     */
+    public function getAllClasses(WrittenLinkInterface $link): string;
+
+    /**
+     * Get the text of the link that leads to an entry's own target: "All ‹title›" for a category, with the number its
+     * page lists when the entry carries one, and the title alone for anything else
      *
      * @param WrittenEntryInterface $entry
      * @return string

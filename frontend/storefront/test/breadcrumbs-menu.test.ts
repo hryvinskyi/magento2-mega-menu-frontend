@@ -37,7 +37,7 @@ function menu(): HTMLElement {
             <button type="button" class="mm__toggle" aria-expanded="false" aria-controls="mm-main-p-men"><span
               class="mm__sr" data-mm-show="Show Men" data-mm-hide="Hide Men">Show Men</span></button>
             <div class="mm__panel mm__panel--tabs" id="mm-main-p-men" data-mm-panel>
-              <div class="mm__head"><button type="button" class="mm__back">Back</button><a class="mm__all mm__all--self" href="/men.html">All Men</a></div>
+              <div class="mm__head"><button type="button" class="mm__back">Back</button><a class="mm__all mm__all--self" href="/men.html" data-mm-target="c11">All Men</a></div>
               <ul class="mm__tabs" role="tablist">
                 <li class="mm__tabitem" role="presentation"><a class="mm__tab" role="tab" id="mm-main-t-tops" aria-controls="mm-main-tp-tops"
                   aria-selected="true" href="/men/tops.html" data-mm-target="c12">Tops<span class="mm__count">40</span></a></li>
@@ -106,6 +106,18 @@ it("reads every category link that is an entry's own, in the page's order, insid
         ['none', 'https://shop.test/men/shorts.html'],
         ['none', 'https://shop.test/men/shorts.html', 'https://shop.test/men/shorts/cargo.html'],
     ]);
+});
+
+it("reads the link at the head of a panel as its entry's own when the title is the control of the submenu", () => {
+    const nav = menu();
+    nav.querySelectorAll('.mm__bar > .mm__item > a[data-mm-target="c11"]').forEach((title) => {
+        title.outerHTML = '<button type="button" class="mm__link mm__link--toggle">Men<span class="mm__badge">Hot</span></button>';
+    });
+
+    const [men, tops] = readMenu(nav);
+
+    assert.deepEqual(men?.link, { address: 'https://shop.test/men.html', title: 'Men' });
+    assert.equal(tops?.within, men);
 });
 
 it("names a link by its text without its picture, badge, count or screen-reader text", () => {

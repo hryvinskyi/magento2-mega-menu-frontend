@@ -9,7 +9,9 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuFrontend\Test\Unit\Model\Storefront;
 
+use Hryvinskyi\MegaMenuApi\Api\Data\Storefront\BarTypeInterface;
 use Hryvinskyi\MegaMenuFrontend\Model\Storefront\FallbackThemeFamily;
+use Hryvinskyi\MegaMenuFrontend\Model\Storefront\FamilyColours;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,6 +24,16 @@ class FallbackThemeFamilyTest extends TestCase
     {
         $this->expectException(\InvalidArgumentException::class);
 
-        new FallbackThemeFamily('trial', 'Trial', ['s' => 640, 'm' => 768], 'xl', 'trial');
+        new FallbackThemeFamily(
+            'trial',
+            'Trial',
+            ['s' => 640, 'm' => 768],
+            'xl',
+            '%1: %2; a bar from %3.',
+            'trial',
+            new FamilyColours(),
+            ['ink' => '#333333', 'bar' => '#ffffff', 'panel' => '#ffffff', 'soft' => '#6d6d6d', 'accent' => '#c4281c'],
+            $this->createStub(BarTypeInterface::class)
+        );
     }
 }

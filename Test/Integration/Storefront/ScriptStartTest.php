@@ -43,6 +43,7 @@ class ScriptStartTest extends AbstractController
                 'init blocks that start the adapter' => 1,
                 'the elements they start it on' => $navs,
                 "buttons of the menu's own" => 0,
+                'the plain opener, for a browser with no script and for no other' => [1, 0],
             ],
             [
                 'the menu' => count($navs),
@@ -53,6 +54,7 @@ class ScriptStartTest extends AbstractController
                 "buttons of the menu's own" => count(
                     $this->elements($page, '//*[' . PrintedNav::hasClass('mm__burger') . ']')
                 ),
+                'the plain opener, for a browser with no script and for no other' => $this->plainOpeners($page),
             ]
         );
     }
@@ -76,12 +78,33 @@ class ScriptStartTest extends AbstractController
         $page = $this->homePage();
 
         self::assertSame(
-            ['the menu' => 1, 'init blocks that start the adapter' => 0],
+            [
+                'the menu' => 1,
+                'init blocks that start the adapter' => 0,
+                'the plain opener, for a browser with no script and for every other' => [0, 1],
+            ],
             [
                 'the menu' => count($this->elements($page, '//nav[@data-mm="' . $code . '"]')),
                 'init blocks that start the adapter' => count($this->startsOfTheAdapter($page)),
+                'the plain opener, for a browser with no script and for every other' => $this->plainOpeners($page),
             ]
         );
+    }
+
+    /**
+     * How many plain openers of a menu the page holds where only a browser with no script sees them, and elsewhere
+     *
+     * @param \DOMXPath $page
+     * @return array{int, int}
+     */
+    private function plainOpeners(\DOMXPath $page): array
+    {
+        $opener = '//nav//details[' . PrintedNav::hasClass('mm__open') . ']';
+
+        return [
+            count($this->elements($page, $opener . '[ancestor::noscript]')),
+            count($this->elements($page, $opener . '[not(ancestor::noscript)]')),
+        ];
     }
 
     /**

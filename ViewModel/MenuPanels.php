@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenuFrontend\ViewModel;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenColumnInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenTabInterface;
 use Hryvinskyi\MegaMenuFrontend\Api\EntryListInterface;
 use Hryvinskyi\MegaMenuFrontend\Api\SubmenuViewInterface;
@@ -20,10 +21,11 @@ use Hryvinskyi\MegaMenuFrontend\Model\Render\ElementIds;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PanelClasses;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\Partials;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PrintedMenu;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\TabAllLink;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 
 /**
- * What stands inside the panel of one printed menu: the columns of a panel or of a tab with their blocks, the tabs
+ * What stands inside one panel of one printed menu: the columns of a panel or of a tab with their blocks, the tabs
  * over their panels, and a block inside the wrapper that is left out when the block prints nothing
  *
  * The template of a kind of submenu receives one as `$view` and reads it through `SubmenuViewInterface`, which is
@@ -49,7 +51,9 @@ class MenuPanels implements SubmenuViewInterface, ArgumentInterface
      * @param BlockRenderers $blocks
      * @param Partials $partials
      * @param BlockPartsFactory $partViews
-     * @param PrintedMenu $printed The print these panels belong to
+     * @param TabAllLink $tabAllLink
+     * @param PrintedMenu $printed The print the panel belongs to
+     * @param WrittenLinkInterface|null $head The link in the head of the panel; null for none
      */
     public function __construct(
         private readonly PanelClasses $panelClasses,
@@ -57,7 +61,9 @@ class MenuPanels implements SubmenuViewInterface, ArgumentInterface
         private readonly BlockRenderers $blocks,
         private readonly Partials $partials,
         private readonly BlockPartsFactory $partViews,
-        private readonly PrintedMenu $printed
+        private readonly TabAllLink $tabAllLink,
+        private readonly PrintedMenu $printed,
+        private readonly ?WrittenLinkInterface $head = null
     ) {
     }
 
@@ -110,6 +116,16 @@ class MenuPanels implements SubmenuViewInterface, ArgumentInterface
     }
 
     /**
+     * @inheritDoc
+     */
+    public function getTabAllText(WrittenTabInterface $tab): string
+    {
+        return $this->tabAllLink->isNeeded($tab)
+            ? $this->printed->allText($tab->getTitle(), $tab->getLink(), $tab->getCount())
+            : '';
+    }
+
+    /**
      * Render a block as its kind prints it, inside the block's wrapper
      *
      * @param WrittenBlockInterface $block
@@ -149,6 +165,9 @@ class MenuPanels implements SubmenuViewInterface, ArgumentInterface
      */
     private function parts(): BlockParts
     {
-        return $this->parts ??= $this->partViews->create(['printed' => $this->printed]);
+        return $this->parts ??= $this->partViews->create([
+            'printed' => $this->printed,
+            'head' => $this->head,
+        ]);
     }
 }

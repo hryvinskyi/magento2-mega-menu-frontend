@@ -11,6 +11,7 @@ namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Storefront;
 
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
 use Hryvinskyi\MegaMenuFrontend\Block\Menu;
+use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PrintedNav;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PublishedMenus as Menus;
 use Magento\Cms\Model\Template\FilterProvider;
 use Magento\Framework\View\LayoutInterface;
@@ -40,6 +41,18 @@ class MenuPlacedByHandTest extends AbstractController
                 'the menu named' => str_contains($block->toHtml(), 'data-mm="' . $menu->getCode() . '"'),
                 "the theme's menu" => $layout->getBlock('catalog.topnav') !== false,
             ]
+        );
+    }
+
+    public function testAMenuPlacedByHandPrintsItsBottomBarWithIt(): void
+    {
+        $menu = Menus::byHand('Service bottom', [Menus::item('i_contact', 'Contact us')], ['bottomBar' => true]);
+
+        $html = $this->filtered($menu->getCode());
+
+        self::assertSame(
+            PrintedNav::of($html)->one('./ul')->getAttribute('id'),
+            PrintedNav::bottomBarOf($html)->nav()->getAttribute('data-mm-bottom')
         );
     }
 

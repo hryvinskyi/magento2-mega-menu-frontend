@@ -49,7 +49,7 @@ class ShownProductsTest extends TestCase
             $this->entry($this->dropdown([$this->entry($this->submenu([$this->column([$inDropdown])], []))])),
         ]);
         $reader = $this->reader([5, 3, 7, 9, 11]);
-        $shown = new ShownProducts($reader, new MenuBlocks());
+        $shown = new ShownProducts($reader, new RecordingColoursReader(), new MenuBlocks());
 
         $printed = [
             'in a panel' => $this->ids($shown->of($menu, $inPanel, self::CUSTOMER_GROUP)),
@@ -82,13 +82,35 @@ class ShownProductsTest extends TestCase
         $first = $this->menu([$this->entry($this->submenu([$this->column([$block])], []))]);
         $second = $this->menu([$this->entry($this->submenu([$this->column([$block])], []))]);
         $reader = $this->reader([5]);
-        $shown = new ShownProducts($reader, new MenuBlocks());
+        $shown = new ShownProducts($reader, new RecordingColoursReader(), new MenuBlocks());
 
         $shown->of($first, $block, self::CUSTOMER_GROUP);
         $shown->of($first, $block, self::CUSTOMER_GROUP);
         $shown->of($second, $block, self::CUSTOMER_GROUP);
 
         self::assertCount(2, $reader->reads);
+    }
+
+    public function testTheColoursOfAPrintsProductsAreReadInOneGoForTheProductsThatCanBeShown(): void
+    {
+        $first = $this->block('b_first', 'products', [5, 8]);
+        $second = $this->block('b_second', 'products', [7]);
+        $menu = $this->menu([$this->entry($this->submenu([$this->column([$first, $second])], []))]);
+        $colours = new RecordingColoursReader([5 => ['Olive', 'Sand'], 7 => ['Black']]);
+        $shown = new ShownProducts($this->reader([5, 7]), $colours, new MenuBlocks());
+
+        $read = [
+            $shown->coloursOf($menu, $first, self::CUSTOMER_GROUP),
+            $shown->coloursOf($menu, $second, self::CUSTOMER_GROUP),
+        ];
+
+        self::assertSame(
+            [
+                'colours by product' => array_fill(0, 2, [5 => ['Olive', 'Sand'], 7 => ['Black']]),
+                'reads' => [[[5, 7], self::STORE_VIEW]],
+            ],
+            ['colours by product' => $read, 'reads' => $colours->reads]
+        );
     }
 
     /**

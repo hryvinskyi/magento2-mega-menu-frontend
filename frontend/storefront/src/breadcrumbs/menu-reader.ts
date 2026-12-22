@@ -8,9 +8,9 @@
  * The menu the server printed, read as the entries the breadcrumbs' trail is taken from.
  *
  * An entry is a list item of the menu: an item of the bar or of a dropdown, a link of a block, a tab. Its own link is
- * the link that is a direct child of it; it counts only when it names a category in `data-mm-target` (`c<id>`). Links
- * that belong to no entry of their own ("All …" at the head of a panel or under a category group, a banner) are not
- * read. The entry around an entry is the nearest list item that holds it, and for an entry inside a tab's panel,
+ * the link that is a direct child of it, or, when its title is the control of its submenu, the "All …" link at the head
+ * of its panel; it counts only when it names a category in `data-mm-target` (`c<id>`). Links that belong to no entry of
+ * their own (another "All …", a banner) are not read. The entry around an entry is the nearest list item that holds it, and for an entry inside a tab's panel,
  * the tab that panel belongs to.
  */
 import { THEME_DRAWER } from '../requirejs/theme-drawer.ts';
@@ -19,6 +19,10 @@ import type { MenuEntry, MenuLink } from './trail.ts';
 
 /** The own link of an entry that leads to a category. */
 const CATEGORY_LINK = ':scope > a[href][data-mm-target^="c"]';
+
+/** The title of an entry that opens its submenu, and the link such an entry has at the head of its panel. */
+const CONTROL_TITLE = ':scope > .mm__link--toggle';
+const HEAD_LINK = `${CONTROL_TITLE} ~ .mm__panel > .mm__head > a[href][data-mm-target^="c"]`;
 
 /** What a link holds beside its name: its badge, its count, a text for screen readers only. */
 const NOT_THE_NAME = '.mm__badge,.mm__count,.mm__sr';
@@ -45,8 +49,11 @@ function nameText(node: Node): string {
 }
 
 function linkOf(entry: Element): MenuLink | null {
-    const anchor = entry.querySelector<HTMLAnchorElement>(CATEGORY_LINK);
-    return anchor === null ? null : { address: anchor.href, title: nameText(anchor).replace(/\s+/g, ' ').trim() };
+    const anchor = entry.querySelector<HTMLAnchorElement>(`${CATEGORY_LINK},${HEAD_LINK}`);
+    const named = entry.querySelector(CONTROL_TITLE) ?? anchor;
+    return anchor === null || named === null
+        ? null
+        : { address: anchor.href, title: nameText(named).replace(/\s+/g, ' ').trim() };
 }
 
 /** The element of the entry around `entry`, inside `nav`; null for an entry of the bar. */
@@ -76,6 +83,6 @@ export function readMenu(nav: HTMLElement): readonly MenuEntry[] {
         return entry;
     };
     return Array.from(nav.querySelectorAll('li'))
-        .filter((item) => item.querySelector(CATEGORY_LINK) !== null)
+        .filter((item) => linkOf(item) !== null)
         .map(entryOf);
 }

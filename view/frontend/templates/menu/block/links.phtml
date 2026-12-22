@@ -11,7 +11,8 @@ use Hryvinskyi\MegaMenuFrontend\Api\BlockViewInterface;
 use Magento\Framework\Escaper;
 
 /**
- * A links block: its heading, then its links, each with its badge
+ * A links block: its heading, then its links, each with its badge, each item naming its part so that its own design
+ * reaches it
  *
  * @var BlockViewInterface $view
  * @var WrittenBlockInterface $part
@@ -28,12 +29,13 @@ use Magento\Framework\Escaper;
         $link = $entry->getLink();
         $badge = $entry->getBadge();
         ?>
-        <li>
+        <li data-mm-part="<?= $escaper->escapeHtmlAttr($entry->getPartId()) ?>">
             <?php if ($link === null): ?>
                 <span class="mm__link"><?= $escaper->escapeHtml($entry->getTitle()) ?></span>
             <?php else: ?>
                 <a class="<?= $escaper->escapeHtmlAttr($view->getLinkClasses($link)) ?>"
                    href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+                   data-mm-link="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>"
                     <?php if ($link->getTarget() !== ''): ?>
                         data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
                     <?php endif; ?>

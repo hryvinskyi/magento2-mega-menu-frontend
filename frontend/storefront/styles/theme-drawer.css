@@ -1,0 +1,83 @@
+/*
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/*
+ * The drawer of a theme built on the platform's own front-end library: the theme's block of sections, of which the menu
+ * is one (the markup of Magento_Theme). Part of the full stylesheet of that family.
+ *
+ * The block is the drawer's box, and the sections in it, which the theme draws as tabs, are one list: the menu, its
+ * foot, then whatever else the theme or a child theme keeps there, as rows of the foot's look. A row the foot has
+ * already (`data-mm-repeated`), and a switcher whose choices the foot lists, are not shown a second time. The theme's
+ * greeting leads nowhere and is not shown in a list of links.
+ */
+[data-mm-dialog][role="dialog"] > .nav-sections-items,
+[data-mm-dialog][role="dialog"] > .nav-sections-items > .nav-sections-item-content {
+    display: contents !important;
+}
+
+/* The foot's last line and the theme's first are one step apart, so what ends the drawer stands under both */
+.nav-sections[data-mm-dialog][role="dialog"] {
+    padding-bottom: 12px;
+}
+
+.nav-sections .mm.mm__foot {
+    padding-bottom: 6px;
+}
+
+[data-mm-dialog] .nav-sections-item-title,
+[data-mm-dialog] [data-mm-repeated],
+[data-mm-dialog]:has([data-mm-screen]) .nav-sections-item-content:not(:has(.mm)) > *,
+.nav-sections:has([data-mm-choice="language"]) .nav-sections-item-content .switcher-language,
+.nav-sections:has([data-mm-choice="currency"]) .nav-sections-item-content .switcher-currency {
+    display: none;
+}
+
+@media (--mm-drawer) {
+    .nav-sections:has(.mm--bar) .nav-sections-item-content:not(:has(.mm)) {
+        color: var(--mm-soft, #6d6d6d);
+        font-size: 14px;
+        line-height: 1.4;
+    }
+
+    .nav-sections:has(.mm--bar) .nav-sections-item-content:not(:has(.mm)) > * {
+        flex: none;
+        margin: 0;
+        padding-inline: calc(var(--mm-gutter, 20px) + 30px) var(--mm-gutter, 20px);
+        border: 0;
+        font-size: inherit;
+        font-weight: 400;
+    }
+
+    .nav-sections:has(.mm--bar) .nav-sections-item-content > .header.links {
+        padding: 0;
+    }
+
+    .nav-sections:has(.mm--bar) .nav-sections-item-content > .header.links > li {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        font-size: inherit;
+        font-weight: 400;
+    }
+
+    .nav-sections:has(.mm--bar) .nav-sections-item-content > .header.links > li:not(:has(a)),
+    .nav-sections:has(.mm--bar) .nav-sections-item-content > .header.links a {
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        min-height: 32px;
+        padding: 4px var(--mm-gutter, 20px) 4px calc(var(--mm-gutter, 20px) + 30px);
+        border: 0;
+        color: inherit;
+        font-size: inherit;
+        font-weight: 400;
+        text-decoration: none;
+    }
+
+    .nav-sections:has(.mm--bar) .nav-sections-item-content > .header.links > .greet {
+        display: none;
+    }
+}

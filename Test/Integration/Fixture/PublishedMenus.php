@@ -11,15 +11,16 @@ namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture;
 
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Menu\MenuDesignReaderInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuCacheTagsInterface;
 use Hryvinskyi\MegaMenuApi\Api\MenuRepositoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\PublishingInterface;
 use Hryvinskyi\MegaMenuApi\Api\TreeParserInterface;
+use Hryvinskyi\MegaMenuApi\Api\Version\DraftContentFactoryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Version\VersionEditingInterface;
 use Hryvinskyi\MegaMenuApi\Api\WrittenMenuProviderInterface;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuCode;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuCreationInterface;
-use Hryvinskyi\MegaMenu\Model\Menu\MenuDesignReader;
 use Hryvinskyi\MegaMenu\Model\Menu\MenuFactoryInterface;
 use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 use Magento\TestFramework\Helper\Bootstrap;
@@ -40,8 +41,9 @@ class PublishedMenus
      *
      * @param string $name
      * @param list<array<string, mixed>> $items The bar's items, as the stored tree holds them
-     * @param array{trigger?: string, from?: array<string, string>, submenus?: string} $design The choices of the
-     *        menu's Design that differ from a new menu's
+     * @param array{trigger?: string, from?: array<string, string>, submenus?: string, bottomBar?: bool,
+     *     accent?: string} $design
+     *        The choices of the menu's Design that differ from a new menu's
      * @return MenuInterface
      */
     public static function inHeader(string $name, array $items, array $design = []): MenuInterface
@@ -54,11 +56,14 @@ class PublishedMenus
      *
      * @param string $name
      * @param list<array<string, mixed>> $items The bar's items, as the stored tree holds them
+     * @param array{trigger?: string, from?: array<string, string>, submenus?: string, bottomBar?: bool,
+     *     accent?: string} $design
+     *        The choices of the menu's Design that differ from a new menu's
      * @return MenuInterface
      */
-    public static function byHand(string $name, array $items): MenuInterface
+    public static function byHand(string $name, array $items, array $design = []): MenuInterface
     {
-        return self::published($name, MenuInterface::PLACE_MANUAL, $items);
+        return self::published($name, MenuInterface::PLACE_MANUAL, $items, $design);
     }
 
     /**
@@ -297,24 +302,30 @@ class PublishedMenus
      * @param string $name
      * @param string $place
      * @param list<array<string, mixed>> $items
-     * @param array{trigger?: string, from?: array<string, string>, submenus?: string} $design
+     * @param array{trigger?: string, from?: array<string, string>, submenus?: string, bottomBar?: bool,
+     *     accent?: string} $design
      * @return MenuInterface
      */
     private static function published(string $name, string $place, array $items, array $design = []): MenuInterface
     {
         $parser = self::get(TreeParserInterface::class);
+        $designed = self::designed($design);
         $menuId = self::get(MenuCreationInterface::class)->insert(
             self::get(MenuCode::class)->fromName($name),
             $name,
             $place,
             [self::STORE_VIEW],
-            self::designed($design),
+            $designed,
             $parser->parse((string)json_encode(['v' => 1, 'kids' => []])),
             self::ACTOR
         );
         $menu = self::get(MenuRepositoryInterface::class)->get($menuId);
         $tree = $parser->parse((string)json_encode(['v' => 1, 'kids' => $items]));
-        self::get(VersionEditingInterface::class)->saveDraft($menuId, $tree, self::ACTOR);
+        self::get(VersionEditingInterface::class)->saveDraft(
+            $menuId,
+            self::get(DraftContentFactoryInterface::class)->create($tree, $designed),
+            self::ACTOR
+        );
         self::get(PublishingInterface::class)->publish($menuId, self::ACTOR);
 
         return $menu;
@@ -323,12 +334,13 @@ class PublishedMenus
     /**
      * The Design a menu is created with: a new menu's, with the choices given in place of its own
      *
-     * @param array{trigger?: string, from?: array<string, string>, submenus?: string} $changes
+     * @param array{trigger?: string, from?: array<string, string>, submenus?: string, bottomBar?: bool,
+     *     accent?: string} $changes
      * @return MenuDesignInterface
      */
     private static function designed(array $changes): MenuDesignInterface
     {
-        $design = self::get(MenuDesignReader::class)->defaults();
+        $design = self::get(MenuDesignReaderInterface::class)->defaults();
         if ($changes === []) {
             return $design;
         }
@@ -341,7 +353,9 @@ class PublishedMenus
             $design->getAnimation(),
             $design->getMobile(),
             $design->getPictures(),
-            $changes['submenus'] ?? $design->getSubmenus()
+            $changes['submenus'] ?? $design->getSubmenus(),
+            $changes['accent'] ?? $design->getAccent(),
+            $changes['bottomBar'] ?? $design->hasBottomBar()
         );
     }
 }

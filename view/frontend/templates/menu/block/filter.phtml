@@ -12,7 +12,8 @@ use Magento\Framework\Escaper;
 
 /**
  * Filter links: its heading, then a link to the category narrowed to each value, with the value's swatch when it has
- * one and its count when the block shows counts
+ * one and its count when the block shows counts. A swatch that is a colour names the entry it shows by its key; the
+ * colour itself is the menu's own stylesheet's, so the panel prints no style of its own.
  *
  * @var BlockViewInterface $view
  * @var WrittenBlockInterface $part
@@ -36,9 +37,10 @@ use Magento\Framework\Escaper;
             <?php else: ?>
                 <a class="<?= $escaper->escapeHtmlAttr($view->getLinkClasses($link)) ?>"
                    href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+                   data-mm-link="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>"
                 ><?php if ($swatch['colour'] !== ''): ?>
                     <span class="mm__swatch" aria-hidden="true"
-                          style="background-color: <?= $escaper->escapeHtmlAttr($swatch['colour']) ?>"></span>
+                          data-mm-swatch="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>"></span>
                 <?php endif; ?><?php if ($swatch['picture'] !== []): ?>
                     <?= /* @noEscape */ $view->renderPicture($swatch['picture']) ?>
                 <?php endif; ?><?= $escaper->escapeHtml($entry->getTitle()) ?><?php if ($count !== null): ?>

@@ -11,7 +11,12 @@
  */
 import type { MenuView } from '../application/ports.ts';
 import { leadsToPage, leadsWhereMarked } from '../domain/current-page.ts';
-import { CONTROL, partById, TAB } from './dom-parts.ts';
+import type { DomDrawer } from './dom-drawer.ts';
+import { CONTROL, partById, TOGGLE } from './dom-parts.ts';
+import { showTab } from './dom-tabs.ts';
+
+/** The controls of a panel's head, one of which may hold the focus while its panel is filled. */
+const HEAD_CONTROLS = ['.mm__back', '.mm__close', '.mm__all'];
 
 /** Sets `name` to `value` on `element` when `on`, and removes it otherwise. */
 function mark(element: Element | null, name: string, on: boolean, value = ''): void {
@@ -22,9 +27,9 @@ function mark(element: Element | null, name: string, on: boolean, value = ''): v
     element?.removeAttribute(name);
 }
 
-export function domView(nav: HTMLElement): MenuView<HTMLElement> {
+export function domView(nav: HTMLElement, drawer: DomDrawer): MenuView<HTMLElement> {
     const document = nav.ownerDocument;
-    const burger = nav.querySelector<HTMLElement>('.mm__burger');
+    let shownScreen: string | null = null;
     const controls = (): HTMLElement[] => Array.from(nav.querySelectorAll<HTMLElement>(CONTROL));
     const controlOf = (submenu: string): HTMLElement | undefined =>
         controls().find((control) => control.getAttribute('aria-controls') === submenu);
@@ -56,12 +61,19 @@ export function domView(nav: HTMLElement): MenuView<HTMLElement> {
                 }
                 const item = control.closest('.mm__item');
                 mark(item, 'data-mm-open', on);
+                if (!on) {
+                    item?.removeAttribute('data-mm-restored');
+                }
                 mark(item, 'data-mm-screen', submenu !== null && submenu === screen);
+            }
+            if (screen !== shownScreen) {
+                shownScreen = screen;
+                drawer.toTop();
             }
         },
         drawer(open) {
             mark(nav, 'data-mm-drawer', open, 'open');
-            burger?.setAttribute('aria-expanded', String(open));
+            drawer.show(open);
         },
         focusControl(submenu) {
             controlOf(submenu)?.focus();
@@ -69,27 +81,20 @@ export function domView(nav: HTMLElement): MenuView<HTMLElement> {
         focusScreen(submenu) {
             partById(nav, submenu)?.querySelector<HTMLElement>('.mm__back')?.focus();
         },
-        focusBurger() {
-            burger?.focus();
-        },
-        selectTab(id, focus) {
-            const tab = partById(nav, id);
-            const list = tab?.closest('[role="tablist"]');
-            if (!tab || !list) {
-                return;
-            }
-            for (const each of Array.from(list.querySelectorAll<HTMLElement>(TAB))) {
-                const selected = each === tab;
-                each.setAttribute('aria-selected', String(selected));
-                const panel = partById(nav, each.getAttribute('aria-controls') ?? '');
-                if (panel !== null) {
-                    panel.hidden = !selected;
-                }
-            }
-            if (focus) {
-                tab.focus();
+        focusDrawer: drawer.focusInside,
+        focusOpener: drawer.focusOpener,
+        rowsOpenWhole(on) {
+            for (const toggle of Array.from(nav.querySelectorAll(TOGGLE))) {
+                const link = Array.from(toggle.parentElement?.children ?? []).find((part) => part.matches('a.mm__link'));
+                mark(link ?? null, 'tabindex', on, '-1');
+                mark(link ?? null, 'aria-hidden', on, 'true');
             }
         },
+        leadsOn: (submenu) => !!partById(nav, submenu)?.querySelector('.mm__all'),
+        keepInSight(submenu) {
+            controlOf(submenu)?.scrollIntoView({ block: 'nearest' });
+        },
+        selectTab: (id, focus) => showTab(nav, id, focus),
         loading(on) {
             mark(nav, 'data-mm-loading', on);
         },
@@ -102,9 +107,14 @@ export function domView(nav: HTMLElement): MenuView<HTMLElement> {
             for (const part of Array.from(template.content.children)) {
                 const panel = partById(nav, part.getAttribute('data-mm-for') ?? '');
                 if (panel !== null) {
-                    panel.append(...Array.from(part.childNodes));
+                    const focused = panel.contains(document.activeElement) ? document.activeElement : null;
+                    const held = HEAD_CONTROLS.find((control) => focused?.matches(control));
+                    panel.replaceChildren(...Array.from(part.childNodes));
                     panel.removeAttribute('data-mm-empty');
                     filled.push(panel);
+                    if (held !== undefined) {
+                        panel.querySelector<HTMLElement>(held)?.focus();
+                    }
                 }
             }
             return filled;

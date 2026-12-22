@@ -56,14 +56,38 @@ test(
         await menu.toggle('i_shop').click();
 
         await expect(menu.item('i_shop'), 'the submenu is the drawer\'s screen').toHaveAttribute('data-mm-screen');
-        const head = menu.panel('i_shop').locator('.mm__head > *');
-        await expect(head, 'the screen starts with a way back and a link to all of the item').toHaveText(['Back', 'All Shop']);
-        await expect(head.first()).toBeVisible();
-        await expect(head.last()).toBeVisible();
+        const head = menu.panel('i_shop').locator('.mm__head');
+        await expect(head.locator('.mm__level-title'), 'the screen is named after the item').toHaveText('Shop');
+        await expect(head.getByRole('link', { name: 'All Shop' }), 'it starts with a link to all of the item').toBeVisible();
+        await expect(head.getByRole('button', { name: 'Close the menu' })).toBeVisible();
         await expect(menu.link('i_tops'), 'the rest of the bar gives the screen its place').toBeHidden();
 
-        await head.first().click();
+        await head.getByRole('button', { name: 'Back' }).click();
         await expect(menu.link('i_tops'), 'Back returns to the bar').toBeVisible();
+    },
+);
+
+test(
+    'on a phone, the drawer is a dialog that keeps what the theme keeps beside its menu under the list, and closes with its own button',
+    { tag: PHONE },
+    async ({ menu }) => {
+        await menu.openStarted();
+        await openDrawer(menu);
+
+        const dialog = menu.page.getByRole('dialog');
+        const signIn = dialog.locator('.mm__foot').getByRole('link', { name: 'Sign in' });
+        await expect(signIn, 'the account stands under the list').toBeVisible();
+        const themeLinks = await menu.page.locator('.nav-sections .header.links a').evaluateAll(
+            links => links.filter(link => link.closest('[data-mm-repeated]') === null).map(link => link.textContent?.trim() ?? ''),
+        );
+        expect(themeLinks.length, "the theme's own account links are in the drawer").toBeGreaterThan(0);
+        for (const text of themeLinks) {
+            await expect(dialog.getByRole('link', { name: text }), `${text} can be reached`).toBeVisible();
+        }
+
+        await dialog.getByRole('button', { name: 'Close the menu' }).click();
+        await expect(menu.link('i_tops'), 'the drawer is closed').toBeHidden();
+        await expect(menu.page.locator('[data-action="toggle-nav"]'), 'the focus is back on the theme\'s button').toBeFocused();
     },
 );
 

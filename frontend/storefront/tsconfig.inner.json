@@ -9,8 +9,8 @@
     "include": [
         "src/domain",
         "src/application",
-        "src/breadcrumbs/trail.ts",
-        "src/preview/editor-messages.ts"
+        "src/preview/rules.ts",
+        "src/breadcrumbs/trail.ts"
     ],
     "exclude": [
         "src/**/*.test.ts"

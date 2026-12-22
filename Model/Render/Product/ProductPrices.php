@@ -22,6 +22,8 @@ use Magento\Framework\View\LayoutInterface;
  * menu is printed on every page, and under a page cache that includes fragments in a request of its own, so when
  * the layout lacks it, it is created the way the platform's own product list widget creates it. The ids of the price
  * boxes end with the suffix given, so a product the page also lists does not put an element id in the page twice.
+ *
+ * The price is that of the customer group given, whoever is looking.
  */
 class ProductPrices
 {
@@ -30,27 +32,33 @@ class ProductPrices
 
     /**
      * @param LayoutInterface $layout
+     * @param PricedGroup $priced
      */
     public function __construct(
-        private readonly LayoutInterface $layout
+        private readonly LayoutInterface $layout,
+        private readonly PricedGroup $priced
     ) {
     }
 
     /**
      * Get the price of a product as the shop prints it in a list
      *
-     * @param Product $product
+     * @param Product $product Loaded for the customer group
+     * @param int $customerGroupId
      * @param string $idSuffix What the ids of its price boxes end with
      * @return string HTML
      */
-    public function of(Product $product, string $idSuffix): string
+    public function of(Product $product, int $customerGroupId, string $idSuffix): string
     {
-        return (string)$this->renderer()->render(FinalPrice::PRICE_CODE, $product, [
-            'zone' => Render::ZONE_ITEM_LIST,
-            'price_id_suffix' => $idSuffix,
-            'include_container' => true,
-            'display_minimal_price' => true,
-        ]);
+        return $this->priced->during(
+            $customerGroupId,
+            fn (): string => (string)$this->renderer()->render(FinalPrice::PRICE_CODE, $product, [
+                'zone' => Render::ZONE_ITEM_LIST,
+                'price_id_suffix' => $idSuffix,
+                'include_container' => true,
+                'display_minimal_price' => true,
+            ])
+        );
     }
 
     /**

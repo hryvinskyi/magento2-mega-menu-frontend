@@ -15,7 +15,8 @@ use Magento\Framework\View\Element\AbstractBlock;
 use Magento\Framework\View\Element\Context;
 
 /**
- * Loads the script that tells the screen showing a render of a draft what is done in the menu
+ * Loads the script that tells the screen showing a render of a draft what is done in the menu, and which parts the
+ * render's visit hid, handed what it needs to swap in a newer draft
  *
  * Only the render of a draft is laid out with this block, so a page of the shop grows neither the script nor a
  * listener for messages it has no use for. The origin of the screen comes from the signed address of the render, and
@@ -45,6 +46,11 @@ class PreviewScript extends AbstractBlock
      */
     protected function _toHtml(): string
     {
-        return $this->tag->tag($this->answer->editorOrigin());
+        return $this->tag->tag(
+            $this->answer->editorOrigin(),
+            $this->answer->hiddenParts(),
+            $this->answer->fragmentAddress(),
+            $this->answer->isExpired()
+        );
     }
 }

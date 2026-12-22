@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\ViewModel;
 
 use Hryvinskyi\MegaMenuFrontend\Api\ScriptStartInterface;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\ClickConfig;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\ElementIds;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\FamilyPresentations;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\MenuStyles;
@@ -22,7 +23,7 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
 
 /**
  * What the `nav` of one printed menu is: how it is named and labelled, what its Design says, the classes and
- * attributes it carries, its styles, the config its script reads and what starts that script
+ * attributes it carries, what opens it on a phone, its styles, the config its script reads and what starts that script
  *
  * The template of the menu receives one as `$view`; the template that starts the store view's script adapter
  * receives it as `$view` too, which reads it through `ScriptStartInterface`. It answers for the `nav` element
@@ -32,6 +33,19 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
  */
 class MenuNav implements ScriptStartInterface, ArgumentInterface
 {
+    /**
+     * The plain opener is there for every visitor: nothing starts the menu's script
+     */
+    public const OPENER_ALWAYS = 'always';
+
+    /**
+     * The plain opener is there only for a browser that runs no script
+     */
+    public const OPENER_WITHOUT_SCRIPT = 'noscript';
+
+    private const BOTTOM_BAR_TEMPLATE = 'Hryvinskyi_MegaMenuFrontend::menu/bottom-bar.phtml';
+    private const OPENER_TEMPLATE = 'Hryvinskyi_MegaMenuFrontend::menu/opener.phtml';
+    private const NAV_TEMPLATE = 'Hryvinskyi_MegaMenuFrontend::menu/nav.phtml';
     private const BAR_CLASSES = 'mm mm--align-';
     private const UPPERCASE = ' mm--caps';
 
@@ -43,7 +57,10 @@ class MenuNav implements ScriptStartInterface, ArgumentInterface
      * @param FamilyPresentations $presentations
      * @param ElementIds $ids
      * @param Partials $partials
+     * @param MenuBottomBarFactory $bottomBars
+     * @param ClickConfig $clicks
      * @param PrintedMenu $printed The print this `nav` belongs to
+     * @param bool $preview Whether the page needs critical styles for every bar breakpoint
      */
     public function __construct(
         private readonly MenuStyles $styles,
@@ -53,12 +70,15 @@ class MenuNav implements ScriptStartInterface, ArgumentInterface
         private readonly FamilyPresentations $presentations,
         private readonly ElementIds $ids,
         private readonly Partials $partials,
-        private readonly PrintedMenu $printed
+        private readonly MenuBottomBarFactory $bottomBars,
+        private readonly ClickConfig $clicks,
+        private readonly PrintedMenu $printed,
+        private readonly bool $preview = false
     ) {
     }
 
     /**
-     * Get the menu's name, which labels its navigation
+     * Get the name that labels the menu's navigation
      *
      * @return string
      */
@@ -149,6 +169,33 @@ class MenuNav implements ScriptStartInterface, ArgumentInterface
     }
 
     /**
+     * Get who needs the plain opener: the control of the platform's own that opens the menu on a phone with no script
+     *
+     * The screen that shows a draft's render runs the menu's script whatever its visitors' browsers do, so a render
+     * has the opener only when nothing starts the script.
+     *
+     * @return string One of the `OPENER_…` constants; '' when no plain opener is printed
+     */
+    public function getPlainOpener(): string
+    {
+        if ($this->bootstrapTemplate() === '') {
+            return self::OPENER_ALWAYS;
+        }
+
+        return $this->preview ? '' : self::OPENER_WITHOUT_SCRIPT;
+    }
+
+    /**
+     * Render the plain opener
+     *
+     * @return string
+     */
+    public function renderPlainOpener(): string
+    {
+        return $this->partials->render(self::OPENER_TEMPLATE, ['view' => $this]);
+    }
+
+    /**
      * Get the id of the bar
      *
      * @return string
@@ -168,7 +215,65 @@ class MenuNav implements ScriptStartInterface, ArgumentInterface
     {
         $bootstrap = $this->printed->bootstrap();
 
-        return $bootstrap === null ? [] : $this->rootAttributes->allowed($bootstrap->getRootAttributes());
+        if ($bootstrap === null) {
+            return [];
+        }
+        $attributes = $this->rootAttributes->allowed($bootstrap->getRootAttributes());
+        if (!$this->preview) {
+            $attributes += $this->clicks->attributes($this->printed->menu()->getHead());
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * Render the `nav` element: the bar, its entries and their panels, with nothing around them
+     *
+     * The page of a menu prints it between the menu's styles and what starts its script; the menu alone that a render
+     * of a draft swaps in is this and nothing more, since the page it is swapped into has the rest already.
+     *
+     * @param MenuEntries $entries What the entries of this print are printed from
+     * @return string
+     */
+    public function renderNav(MenuEntries $entries): string
+    {
+        return $this->partials->render(self::NAV_TEMPLATE, ['view' => $this, 'entries' => $entries]);
+    }
+
+    /**
+     * Render the bottom bar of a menu whose Design asks for one, a `nav` of its own
+     *
+     * It is fixed to the foot of the screen, over the page, so it is printed outside the header, whose own layers would
+     * put it under the page.
+     *
+     * @return string '' for a menu without a bottom bar
+     */
+    public function renderBottomBar(): string
+    {
+        if (!$this->printed->design()->hasBottomBar()) {
+            return '';
+        }
+
+        return $this->partials->render(
+            self::BOTTOM_BAR_TEMPLATE,
+            ['view' => $this->bottomBars->create([
+                'printed' => $this->printed,
+                'barFrom' => $this->styles->navClass($this->printed->design(), $this->printed->family()),
+            ])]
+        );
+    }
+
+    /**
+     * Render the bottom bar right after the `nav` it belongs to
+     *
+     * A menu placed by hand prints its own there, since nothing else on its page knows of it. The bottom bar of the
+     * header's menu, and of a draft's render, stands at the end of the page, in a block of its own.
+     *
+     * @return string '' for a menu whose bottom bar stands elsewhere, and for one without a bottom bar
+     */
+    public function renderBottomBarBeside(): string
+    {
+        return $this->preview || $this->printed->isInHeader() ? '' : $this->renderBottomBar();
     }
 
     /**
@@ -178,7 +283,22 @@ class MenuNav implements ScriptStartInterface, ArgumentInterface
      */
     public function renderCriticalStyle(): string
     {
+        if ($this->preview) {
+            return $this->styles->previewCritical($this->printed->family());
+        }
+
         return $this->styles->critical($this->printed->design(), $this->printed->family());
+    }
+
+    /**
+     * Render what brings the menu's own styles — its accent and its parts' own designs — printed right before its
+     * `nav`, beside the critical style
+     *
+     * @return string '' when the menu has nothing of its own to style
+     */
+    public function renderOwnStyles(): string
+    {
+        return $this->printed->ownStyles();
     }
 
     /**
@@ -198,7 +318,7 @@ class MenuNav implements ScriptStartInterface, ArgumentInterface
      */
     public function renderBootstrap(): string
     {
-        $template = $this->printed->bootstrap()?->getTemplate() ?? '';
+        $template = $this->bootstrapTemplate();
 
         return $template === '' ? '' : $this->partials->render($template, ['view' => $this]);
     }
@@ -209,5 +329,15 @@ class MenuNav implements ScriptStartInterface, ArgumentInterface
     public function getScriptInit(string $component): string
     {
         return $this->scriptInit->of($this->printed->code(), $component);
+    }
+
+    /**
+     * The template that starts the store view's script adapter
+     *
+     * @return string '' when nothing starts it
+     */
+    private function bootstrapTemplate(): string
+    {
+        return $this->printed->bootstrap()?->getTemplate() ?? '';
     }
 }

@@ -44,7 +44,7 @@ class TrialAdapter
         $objects->configure([
             'MegaMenuTrialScriptAdapter' => [
                 'type' => ConfiguredScriptAdapter::class,
-                'arguments' => ['code' => self::CODE, 'label' => 'Trial'],
+                'arguments' => ['code' => self::CODE, 'label' => 'Trial', 'nameInSentence' => 'the trial script'],
             ],
             'MegaMenuTrialAdapterBootstrap' => [
                 'type' => TemplateAdapterBootstrap::class,

@@ -8,15 +8,9 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
-    <!--
-        The screen that edits a menu frames its preview from the address this module writes and answers. The screen
-        takes its writer as an optional argument, and an optional argument of an interface type is not resolved from
-        a preference: the container hands such a class its default. A shop that installs this module is the only one
-        with a writer, so this module hands it over, and a shop without it keeps the default: no preview.
-    -->
-    <type name="Hryvinskyi\MegaMenuAdminUi\Model\Editor\PreviewAddresses">
+    <type name="Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressProviderInterface">
         <arguments>
-            <argument name="addresses" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface</argument>
+            <argument name="writer" xsi:type="object">Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface</argument>
         </arguments>
     </type>
 </config>

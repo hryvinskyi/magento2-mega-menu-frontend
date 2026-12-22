@@ -16,9 +16,11 @@ const rows: readonly (readonly [string, string, number, number | null])[] = [
     ['Right at the last tab wraps to the first', 'ArrowRight', 3, 0],
     ['Right moves to the next tab', 'ArrowRight', 1, 2],
     ['Left at the first tab wraps to the last', 'ArrowLeft', 0, 3],
+    ['Down moves to the next tab, as Right does', 'ArrowDown', 1, 2],
+    ['Up moves to the tab before, as Left does', 'ArrowUp', 2, 1],
     ['Home goes to the first tab', 'Home', 2, 0],
     ['End goes to the last tab', 'End', 1, 3],
-    ['a key that does not move between tabs is not handled', 'ArrowDown', 1, null],
+    ['a key that does not move between tabs is not handled', 'PageDown', 1, null],
 ];
 
 for (const [rule, key, from, expected] of rows) {

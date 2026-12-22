@@ -10,7 +10,6 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Api;
 
 use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntries;
-use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuNav;
 
 /**
  * What one print of a menu's `nav` is written from
@@ -20,15 +19,8 @@ use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuNav;
  *
  * @api
  */
-interface MenuPrintInterface
+interface MenuPrintInterface extends NavPrintInterface
 {
-    /**
-     * Get what the menu's `nav` is printed from
-     *
-     * @return MenuNav|null Null when nothing is printed
-     */
-    public function getNav(): ?MenuNav;
-
     /**
      * Get what each entry of the bar is printed from
      *

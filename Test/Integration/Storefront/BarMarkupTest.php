@@ -13,6 +13,7 @@ use Hryvinskyi\MegaMenuApi\Api\Config\MenuScriptInterface;
 use Hryvinskyi\MegaMenuFrontend\Block\Menu;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenuRenderers;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\NoThemeFamily;
+use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PanelShop as Shop;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PrintedNav;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PublishedMenus as Menus;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\TrialFamily;
@@ -21,6 +22,8 @@ use Magento\Framework\App\Cache\Type\Block as BlockCache;
 use Magento\Framework\App\CacheInterface;
 use Magento\Framework\Model\AbstractModel;
 use Magento\Framework\View\LayoutInterface;
+use Magento\Store\Model\Store;
+use Magento\Store\Model\StoreManagerInterface;
 use Magento\TestFramework\Fixture\AppArea;
 use Magento\TestFramework\Fixture\AppIsolation;
 use Magento\TestFramework\Fixture\Cache;
@@ -34,7 +37,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The bar and its dropdowns as printed from written menus: the controls a visitor and a screen reader use, typed
- * text kept as text, the menu's Design and the store view's theme family in the markup, and ids that stay unique
+ * text kept as text, the menu's Design and the store view's theme family in the markup, ids that stay unique, and
+ * a part's own design: the menu's own stylesheet linked, and an item's icon or picture beside its title
  */
 #[
     AppArea('frontend'),
@@ -54,6 +58,7 @@ class BarMarkupTest extends TestCase
     protected function tearDown(): void
     {
         Menus::get(CacheInterface::class)->clean([BlockCache::CACHE_TAG]);
+        Shop::removePictures();
     }
 
     #[Config(self::SHOW_EMPTY_CATEGORIES, 'show')]
@@ -115,7 +120,7 @@ class BarMarkupTest extends TestCase
                 'the badge as text' => $badge,
                 'the address' => true,
                 'the screen-reader text' => 'Show ' . $title . ' submenu',
-                'the "All" link' => 'All ' . $title,
+                'the link to its own page' => $title,
                 'a title that closes a script, as text' => $closing,
                 'images' => 0,
                 'scripts' => ['the config'],
@@ -126,7 +131,7 @@ class BarMarkupTest extends TestCase
                 'the badge as text' => $nav->one('.//*[' . PrintedNav::hasClass('mm__badge') . ']', $link)->textContent,
                 'the address' => str_ends_with($link->getAttribute('href'), $address),
                 'the screen-reader text' => $nav->one('.//*[@data-mm-show]', $item)->getAttribute('data-mm-show'),
-                'the "All" link' => trim(
+                'the link to its own page' => trim(
                     $nav->one('.//a[' . PrintedNav::hasClass('mm__all') . ']', $item)->textContent
                 ),
                 'a title that closes a script, as text' => trim($nav->item('i_closing')->textContent),
@@ -273,7 +278,7 @@ class BarMarkupTest extends TestCase
         self::assertSame(
             ['More: back' => true, 'More: all' => [], 'Bags: all' => 'All Bags'],
             [
-                'More: back' => $nav->has('./button[' . PrintedNav::hasClass('mm__back') . ']', $moreHead),
+                'More: back' => $nav->has('.//button[' . PrintedNav::hasClass('mm__back') . ']', $moreHead),
                 'More: all' => $nav->all($all, $moreHead),
                 'Bags: all' => trim($nav->one($all, $bagsHead)->textContent),
             ]
@@ -357,7 +362,7 @@ class BarMarkupTest extends TestCase
     }
 
     #[Cache('block_html', true), Config(self::SHOW_EMPTY_CATEGORIES, 'show')]
-    public function testTheHeadersMenuPrintedAgainByHandOnThePageHasIdsOfItsOwn(): void
+    public function testTheHeadersMenuPrintedAgainByHandOnThePageHasIdsAndALabelOfItsOwn(): void
     {
         $code = Menus::inHeader('Bar twice', [$this->bagsWithTotes()])->getCode();
 
@@ -366,12 +371,17 @@ class BarMarkupTest extends TestCase
 
         self::assertSame(
             [
+                'the labels of the two navigations' => ['Main', 'Bar twice'],
                 "the header's bar" => 'mm-' . $code . '-bar',
                 'the bar printed by hand' => 'mm-' . $code . '--footer-menu-bar',
                 'ids the two prints share' => [],
                 'the control printed by hand names its own panel' => true,
             ],
             [
+                'the labels of the two navigations' => [
+                    $header->nav()->getAttribute('aria-label'),
+                    $byHand->nav()->getAttribute('aria-label'),
+                ],
                 "the header's bar" => $header->one('./ul')->getAttribute('id'),
                 'the bar printed by hand' => $byHand->one('./ul')->getAttribute('id'),
                 'ids the two prints share' => array_values(array_intersect($header->ids(), $byHand->ids())),
@@ -379,6 +389,187 @@ class BarMarkupTest extends TestCase
                     $byHand->one('./button', $byHand->item('i_bags'))->getAttribute('aria-controls')
                 ) !== null,
             ]
+        );
+    }
+
+    public function testTheBottomBarIsANavOfFiveShortcutsAndItsMenuButtonNamesTheListOfTheMenu(): void
+    {
+        Menus::inHeader('Bar bottom', [Menus::item('i_sale', 'Sale', Menus::toAddress('/mm-sale'))], [
+            'bottomBar' => true,
+        ]);
+
+        $menu = $this->printed();
+        $nav = PrintedNav::bottomBarOf($this->bottomBarHtml());
+        $links = $nav->all('./*[@data-mm-bottom-link]');
+        $menuLink = $nav->one('./button[@data-mm-bottom-link="menu"]');
+        $barFrom = static fn (PrintedNav $one): array => array_values(array_filter(
+            PrintedNav::classes($one->nav()),
+            static fn (string $class): bool => str_starts_with($class, 'mm--bar-')
+        ));
+        $store = Menus::get(StoreManagerInterface::class)->getStore(Menus::STORE_VIEW);
+        self::assertInstanceOf(Store::class, $store);
+        $hrefs = [];
+        foreach ($nav->all('./a[@data-mm-bottom-link]') as $link) {
+            $hrefs[$this->code($link)] = $link->getAttribute('href');
+        }
+
+        self::assertSame(
+            [
+                'it is named' => 'Shortcuts',
+                'it gives way at the width the menu becomes a bar at' => $barFrom($menu),
+                'the links, in order' => ['home', 'menu', 'search', 'account', 'bag'],
+                'their labels' => ['Home', 'Menu', 'Search', 'Account', 'Bag'],
+                'the links that lead to a page' => ['home', 'search', 'account', 'bag'],
+                'home' => $store->getBaseUrl(),
+                'the others lead to the search, the account and the cart' => [true, true, true],
+                'the menu link opens the drawer' => [
+                    true,
+                    $menu->one('./ul[' . PrintedNav::hasClass('mm__bar') . ']')->getAttribute('id'),
+                    'false',
+                ],
+                'each link is drawn twice, in outline and filled, for no screen reader' => [2, 2, 2, 2, 2],
+                "the bag's number, which waits for the visitor's own cart" => ['bag', '', true],
+            ],
+            [
+                'it is named' => $nav->nav()->getAttribute('aria-label'),
+                'it gives way at the width the menu becomes a bar at' => $barFrom($nav),
+                'the links, in order' => array_map($this->code(...), $links),
+                'their labels' => array_map(static fn (\DOMElement $link): string => trim($link->textContent), $links),
+                'the links that lead to a page' => array_keys($hrefs),
+                'home' => $hrefs['home'] ?? '',
+                'the others lead to the search, the account and the cart' => [
+                    str_ends_with($hrefs['search'] ?? '', 'catalogsearch/advanced/'),
+                    str_ends_with($hrefs['account'] ?? '', 'customer/account/'),
+                    str_ends_with($hrefs['bag'] ?? '', 'checkout/cart/'),
+                ],
+                'the menu link opens the drawer' => [
+                    $menuLink->hasAttribute('data-mm-drawer-toggle'),
+                    $menuLink->getAttribute('aria-controls'),
+                    $menuLink->getAttribute('aria-expanded'),
+                ],
+                'each link is drawn twice, in outline and filled, for no screen reader' => array_map(
+                    fn (\DOMElement $link): int => count($nav->all('./span/svg[@aria-hidden="true"]', $link)),
+                    $links
+                ),
+                "the bag's number, which waits for the visitor's own cart" => [
+                    $this->code($nav->one('./a[*[@data-mm-bottom-count]]')),
+                    $nav->one('.//*[@data-mm-bottom-count]')->textContent,
+                    $nav->one('.//*[@data-mm-bottom-count]')->hasAttribute('hidden'),
+                ],
+            ]
+        );
+    }
+
+    public function testWithoutTheBottomBarNothingOfItIsPrinted(): void
+    {
+        Menus::inHeader('Bar no bottom', [Menus::item('i_sale', 'Sale', Menus::toAddress('/mm-sale'))]);
+
+        self::assertSame('', trim($this->bottomBarHtml()));
+    }
+
+    public function testAMenuWithStylesOfItsOwnLinksThemBeforeItsNavAndItsItemsShowTheirIconAndPicture(): void
+    {
+        $picture = Shop::picture(88, 88);
+        $code = Menus::inHeader('Bar own styles', [
+            Menus::with(Menus::item('i_offers', 'Offers', Menus::toAddress('/mm-offers')), ['ds' => [
+                'bg' => '#1f3a2e',
+                'ic' => ['k' => 'icon', 'v' => 'local_offer', 'pos' => 'before'],
+            ]]),
+            Menus::with(Menus::item('i_gifts', 'Gifts'), ['ds' => [
+                'ic' => ['k' => 'img', 'v' => $picture, 'pos' => 'above'],
+            ]]),
+        ])->getCode();
+        $plain = Menus::byHand('Bar no own styles', [Menus::item('i_plain', 'Plain')])->getCode();
+
+        $html = $this->printedHtml();
+        $plainHtml = $this->printedHtml($plain, 'plain.menu');
+        $nav = PrintedNav::of($html);
+        $offers = $nav->one('./a', $nav->item('i_offers'));
+        $gifts = $nav->one('./span', $nav->item('i_gifts'));
+        $icon = $offers->firstElementChild;
+        $image = $gifts->firstElementChild;
+
+        self::assertSame(
+            [
+                'the menus whose own stylesheets are linked before its nav' => [$code],
+                'a stylesheet of its own linked by a menu with nothing to style' => [],
+                'elements with a style attribute' => 0,
+                'the icon, first in the title, a drawing a screen reader skips' => ['svg', 'true', 'false', 'Offers'],
+                'a title with its icon before it is not marked' => false,
+                'the picture, first in the title, sized, shown at once, with no text of its own' => [
+                    'img',
+                    '',
+                    '44',
+                    '44',
+                    '',
+                    'Gifts',
+                ],
+                'a title with its picture above it is marked' => true,
+            ],
+            [
+                'the menus whose own stylesheets are linked before its nav' => $this->ownStylesheetsBeforeTheNav(
+                    $html
+                ),
+                'a stylesheet of its own linked by a menu with nothing to style' => $this->ownStylesheetsBeforeTheNav(
+                    $plainHtml
+                ),
+                'elements with a style attribute' => substr_count($html, ' style='),
+                'the icon, first in the title, a drawing a screen reader skips' => [
+                    $icon?->nodeName,
+                    $icon?->getAttribute('aria-hidden'),
+                    $icon?->getAttribute('focusable'),
+                    trim($offers->textContent),
+                ],
+                'a title with its icon before it is not marked' => in_array(
+                    'mm__link--above',
+                    PrintedNav::classes($offers),
+                    true
+                ),
+                'the picture, first in the title, sized, shown at once, with no text of its own' => [
+                    $image?->nodeName,
+                    $image?->getAttribute('alt'),
+                    $image?->getAttribute('width'),
+                    $image?->getAttribute('height'),
+                    $image?->getAttribute('loading'),
+                    trim($gifts->textContent),
+                ],
+                'a title with its picture above it is marked' => in_array(
+                    'mm__link--above',
+                    PrintedNav::classes($gifts),
+                    true
+                ),
+            ]
+        );
+    }
+
+    public function testAnItemsIconFromASetIsDrawnTheWayThatSetIsDrawnBesideOneOfTheMenusOwn(): void
+    {
+        Menus::inHeader('Bar icon sets', [
+            Menus::with(Menus::item('i_visit', 'Visit us'), ['ds' => [
+                'ic' => ['k' => 'icon', 'v' => 'house', 'set' => 'lucide', 'pos' => 'before'],
+            ]]),
+            Menus::with(Menus::item('i_offers', 'Offers'), ['ds' => [
+                'ic' => ['k' => 'icon', 'v' => 'local_offer', 'pos' => 'before'],
+            ]]),
+        ]);
+
+        $nav = PrintedNav::of($this->printedHtml());
+        $drawn = array_map(
+            static function (string $item) use ($nav): array {
+                $icon = $nav->one('./span', $nav->item($item))->firstElementChild;
+
+                return [
+                    $icon?->getAttribute('viewbox'),
+                    $icon?->getAttribute('fill'),
+                    $icon?->getAttribute('stroke'),
+                ];
+            },
+            ['i_visit', 'i_offers']
+        );
+
+        self::assertSame(
+            [['0 0 24 24', 'none', 'currentColor'], ['0 -960 960 960', 'currentColor', '']],
+            $drawn
         );
     }
 
@@ -424,6 +615,14 @@ class BarMarkupTest extends TestCase
      */
     private function printed(string $menuCode = '', string $blockName = ''): PrintedNav
     {
+        return PrintedNav::of($this->printedHtml($menuCode, $blockName));
+    }
+
+    /**
+     * What the block of the header's menu, or of a menu placed by hand, prints, as a new request does
+     */
+    private function printedHtml(string $menuCode = '', string $blockName = ''): string
+    {
         Menus::newRequest();
         $block = Menus::get(LayoutInterface::class)->createBlock(
             Menu::class,
@@ -432,7 +631,33 @@ class BarMarkupTest extends TestCase
         );
         self::assertInstanceOf(Menu::class, $block);
 
-        return PrintedNav::of($block->toHtml());
+        return $block->toHtml();
+    }
+
+    /**
+     * The identifiers of the menus whose own stylesheets a print links before its nav
+     *
+     * @return list<string>
+     */
+    private function ownStylesheetsBeforeTheNav(string $html): array
+    {
+        $document = new \DOMDocument();
+        $document->loadHTML(
+            '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>' . $html . '</body></html>',
+            LIBXML_NOERROR | LIBXML_NOWARNING
+        );
+        $links = (new \DOMXPath($document))->query(
+            '//nav/preceding::link[@rel="stylesheet" and contains(@href, "mega_menu/styles")]'
+        );
+        $menus = [];
+        foreach ($links === false ? [] : $links as $link) {
+            if ($link instanceof \DOMElement) {
+                parse_str((string)parse_url($link->getAttribute('href'), PHP_URL_QUERY), $query);
+                $menus[] = is_string($query['menu'] ?? null) ? $query['menu'] : '';
+            }
+        }
+
+        return $menus;
     }
 
     /**
@@ -446,6 +671,29 @@ class BarMarkupTest extends TestCase
             static fn (\DOMElement $item): string => $item->getAttribute('data-mm-key'),
             $nav->all($expression, $context)
         );
+    }
+
+    /**
+     * What the block at the end of the page prints for the header's menu
+     *
+     * @return string
+     */
+    private function bottomBarHtml(): string
+    {
+        Menus::newRequest();
+        $block = Menus::get(LayoutInterface::class)->createBlock(
+            Menu::class,
+            '',
+            ['data' => ['template' => 'Hryvinskyi_MegaMenuFrontend::bottom-bar.phtml']]
+        );
+        self::assertInstanceOf(Menu::class, $block);
+
+        return $block->toHtml();
+    }
+
+    private function code(\DOMElement $link): string
+    {
+        return $link->getAttribute('data-mm-bottom-link');
     }
 
     private function id(string $fixture): int

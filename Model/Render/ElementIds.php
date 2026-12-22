@@ -64,6 +64,18 @@ class ElementIds
     }
 
     /**
+     * Get the id of the bottom bar
+     *
+     * @param string $menuCode
+     * @param string $suffix
+     * @return string
+     */
+    public function bottomBar(string $menuCode, string $suffix): string
+    {
+        return self::PREFIX . $menuCode . $suffix . '-bottom';
+    }
+
+    /**
      * Get the id of the panel an entry's control opens
      *
      * @param string $menuCode

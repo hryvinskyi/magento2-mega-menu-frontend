@@ -22,9 +22,9 @@ use Magento\Store\Model\StoreManagerInterface;
 /**
  * What the request a menu is printed in already knows, read without a query
  *
- * The customer group comes from the HTTP context, the value pages are already varied by, so nothing private reaches
- * a cached page; the CMS page is the one the request has loaded. Declared not shared, so that each printing reads
- * the request in progress.
+ * The customer group and whether the visitor has signed in come from the HTTP context, the value pages are already
+ * varied by, so nothing private reaches a cached page; the CMS page is the one the request has loaded. Declared not
+ * shared, so that each printing reads the request in progress.
  */
 class RenderedRequest
 {
@@ -69,6 +69,16 @@ class RenderedRequest
         $group = $this->httpContext->getValue(CustomerContext::CONTEXT_GROUP);
 
         return is_numeric($group) ? (int)$group : GroupInterface::NOT_LOGGED_IN_ID;
+    }
+
+    /**
+     * Whether the visitor has signed in, as the HTTP context holds it
+     *
+     * @return bool
+     */
+    public function isSignedIn(): bool
+    {
+        return (bool)$this->httpContext->getValue(CustomerContext::CONTEXT_AUTH);
     }
 
     /**

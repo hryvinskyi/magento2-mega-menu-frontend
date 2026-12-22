@@ -26,12 +26,35 @@ class PrintedNav
     }
 
     /**
-     * Parse what a menu block printed; it must hold exactly one `nav`
+     * Parse what a menu block printed; it must hold exactly one `nav` of a menu
      *
      * @param string $html
      * @return self
      */
     public static function of(string $html): self
+    {
+        return self::only($html, '//nav[not(@data-mm-bottom)]');
+    }
+
+    /**
+     * Parse the bottom bar a block printed, a `nav` of its own; it must hold exactly one
+     *
+     * @param string $html
+     * @return self
+     */
+    public static function bottomBarOf(string $html): self
+    {
+        return self::only($html, '//nav[@data-mm-bottom]');
+    }
+
+    /**
+     * Parse markup that holds exactly one `nav` an XPath expression finds
+     *
+     * @param string $html
+     * @param string $expression
+     * @return self
+     */
+    private static function only(string $html, string $expression): self
     {
         $document = new \DOMDocument();
         $document->loadHTML(
@@ -39,7 +62,7 @@ class PrintedNav
             LIBXML_NOERROR | LIBXML_NOWARNING
         );
         $xpath = new \DOMXPath($document);
-        $navs = $xpath->query('//nav');
+        $navs = $xpath->query($expression);
         if ($navs === false || $navs->length !== 1 || !$navs->item(0) instanceof \DOMElement) {
             throw new \LogicException('The printed menu holds no single nav: ' . $html);
         }

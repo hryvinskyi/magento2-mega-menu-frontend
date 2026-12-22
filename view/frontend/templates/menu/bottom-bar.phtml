@@ -1,0 +1,52 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuBottomBar;
+use Magento\Framework\Escaper;
+
+/**
+ * The bottom bar: a navigation of its own at the foot of a phone screen, with a short row of links
+ *
+ * A link leads to a page; the one that opens the drawer is a button that names the menu's bar and tells a screen
+ * reader whether it is open. Each link has its icon twice, in outline and filled, and the styles show the filled one of
+ * the link that is chosen. The place of the bag's number is empty and hidden until the menu's script fills it: the bar
+ * is kept in the page cache for every visitor.
+ *
+ * @var MenuBottomBar $view
+ * @var Escaper $escaper
+ */
+?>
+<nav class="<?= $escaper->escapeHtmlAttr($view->getClasses()) ?>" id="<?= $escaper->escapeHtmlAttr($view->getId()) ?>"
+     aria-label="<?= $escaper->escapeHtmlAttr($view->getLabel()) ?>"
+     data-mm-bottom="<?= $escaper->escapeHtmlAttr($view->getMenuBarId()) ?>"
+     data-mm-bottom-of="<?= $escaper->escapeHtmlAttr($view->getMenuCode()) ?>">
+    <?php foreach ($view->getLinks() as $link): ?>
+        <?php if ($link->opensDrawer()): ?>
+            <button type="button" class="mm__bottom-link"
+                    data-mm-bottom-link="<?= $escaper->escapeHtmlAttr($link->getCode()) ?>"
+                    data-mm-drawer-toggle aria-expanded="false"
+                    aria-controls="<?= $escaper->escapeHtmlAttr($view->getMenuBarId()) ?>">
+                <span class="mm__bottom-icon"><?= /* @noEscape */ $view->getDrawing($link) ?></span>
+                <span class="mm__bottom-icon mm__bottom-icon--chosen"><?=
+                    /* @noEscape */ $view->getChosenDrawing($link) ?></span>
+                <span><?= $escaper->escapeHtml($link->getLabel()) ?></span>
+            </button>
+        <?php else: ?>
+            <a class="mm__bottom-link" data-mm-bottom-link="<?= $escaper->escapeHtmlAttr($link->getCode()) ?>"
+               href="<?= $escaper->escapeUrl($view->getUrl($link)) ?>"
+                <?php if ($link->opensSearch()): ?>data-mm-bottom-search<?php endif; ?>>
+                <span class="mm__bottom-icon"><?= /* @noEscape */ $view->getDrawing($link) ?></span>
+                <span class="mm__bottom-icon mm__bottom-icon--chosen"><?=
+                    /* @noEscape */ $view->getChosenDrawing($link) ?></span>
+                <span><?= $escaper->escapeHtml($link->getLabel()) ?></span>
+                <?php if ($link->showsCartCount()): ?>
+                    <span class="mm__bottom-count" data-mm-bottom-count hidden></span>
+                <?php endif; ?>
+            </a>
+        <?php endif; ?>
+    <?php endforeach; ?>
+</nav>

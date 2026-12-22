@@ -10,12 +10,16 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Storefront;
 
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuLoadingInterface;
+use Hryvinskyi\MegaMenuFrontend\Api\BlockRendererInterface;
 use Hryvinskyi\MegaMenuFrontend\Block\Menu;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\BlockRenderers;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\Product\Adapter\IndexedColoursReader;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\Product\ShownProducts;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PanelShop as Shop;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PrintedNav;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PublishedMenus as Menus;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\TrialFamily;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\Block\ProductsRenderer;
 use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
 use Magento\Catalog\Test\Fixture\Product as ProductFixture;
 use Magento\Catalog\Test\Fixture\SelectAttribute as SelectAttributeFixture;
@@ -117,6 +121,14 @@ class PanelMarkupTest extends TestCase
         $item = $nav->item('i_women');
         $tabs = $nav->all('.//*[@role="tablist"]//a[@role="tab"]', $item);
         $panels = $nav->all('.//*[@role="tabpanel"]', $item);
+        self::assertSame('i_women@' . Shop::id('tops'), $tabs[0]->getAttribute('data-mm-link'));
+        self::assertSame(
+            ['l_b_care@' . Shop::id('skirts') => 'Care guide', 'i_women@' . Shop::id('skirts') => 'All Skirts (1)'],
+            array_column(array_map(static fn (\DOMElement $link): array => [
+                'key' => $link->getAttribute('data-mm-link'),
+                'text' => trim($link->textContent),
+            ], $nav->all('.//a', $panels[1])), 'text', 'key')
+        );
         $described = [];
         foreach ($tabs as $tab) {
             $panel = $nav->byId($tab->getAttribute('aria-controls'));
@@ -270,6 +282,7 @@ class PanelMarkupTest extends TestCase
                         't' => ['*' => 'Shop ' . self::TYPED_MARKUP],
                         'root' => $bags,
                         'count' => true,
+                        'viewAll' => true,
                     ]),
                     $this->careLinks('b_links'),
                 ]),
@@ -304,6 +317,15 @@ class PanelMarkupTest extends TestCase
         $nav = $this->printed();
         $blocks = [];
         $insideHeadings = 0;
+        $keys = array_map(
+            static fn (\DOMElement $a): string => $a->getAttribute('data-mm-link'),
+            $nav->all('.//*[@data-mm-part="c_one" or @data-mm-part="c_two"]//a')
+        );
+        self::assertContains('b_cats:' . Shop::id('totes'), $keys);
+        self::assertContains('b_new:p' . Shop::id('tote'), $keys);
+        self::assertMatchesRegularExpression('/^b_filter:[0-9]+$/D', $nav->one(
+            './/*[@data-mm-part="b_filter"]//a'
+        )->getAttribute('data-mm-link'));
         foreach ($nav->all('.//*[' . PrintedNav::hasClass('mm__block') . ']', $nav->item('i_bags')) as $block) {
             $heading = $nav->all('.//*[' . PrintedNav::hasClass('mm__title') . ']', $block);
             $blocks[$block->getAttribute('data-mm-part')] = [
@@ -324,8 +346,71 @@ class PanelMarkupTest extends TestCase
                     'b_help' => [['mm__block', 'mm__block--cms'], 'Help ' . self::TYPED_MARKUP],
                 ],
                 'elements inside a heading' => 0,
+                'a link of a links block names its part' => true,
+                'entries a block yields name no part beside the block\'s' => 0,
+                "the block's link to the item's own category is marked as the one of the panel's head" => 1,
             ],
-            ['blocks' => $blocks, 'elements inside a heading' => $insideHeadings]
+            [
+                'blocks' => $blocks,
+                'elements inside a heading' => $insideHeadings,
+                'a link of a links block names its part' => $nav->has(
+                    './/*[@data-mm-part="b_links"]//li[@data-mm-part="l_b_links"]',
+                    $nav->item('i_bags')
+                ),
+                'entries a block yields name no part beside the block\'s' => count($nav->all(
+                    './/*[@data-mm-part="b_cats" or @data-mm-part="b_filter"]//*[@data-mm-part]',
+                    $nav->item('i_bags')
+                )),
+                "the block's link to the item's own category is marked as the one of the panel's head" => count(
+                    $nav->all('.//*[@data-mm-part="b_cats"]//a[' . PrintedNav::hasClass('mm__more--same') . ']')
+                ),
+            ]
+        );
+    }
+
+    #[
+        AppIsolation(true),
+        DataFixture(
+            SelectAttributeFixture::class,
+            ['attribute_code' => 'mm_panel_shade', 'is_filterable' => true],
+            as: 'shade'
+        ),
+        DataFixture(CategoryFixture::class, ['name' => 'Bags', 'url_key' => 'mm-panel-cards'], as: 'bags'),
+        DataFixture(CategoryFixture::class, ['name' => 'Hats', 'url_key' => 'mm-panel-no-cards'], as: 'hats'),
+        DataFixture(
+            ProductFixture::class,
+            ['category_ids' => ['$bags.id$'], 'mm_panel_shade' => '$shade.option_1$'],
+            as: 'tote'
+        ),
+    ]
+    public function testACardNamesItsColourAndABlockWithoutProductsSaysThereIsNothingToShowYet(): void
+    {
+        Shop::ready([Shop::id('bags'), Shop::id('hats')], [Shop::id('tote')]);
+        $this->withColoursOf('mm_panel_shade');
+        $products = static fn (string $id, string $category): array => Menus::block($id, 'products', [
+            'src' => 'new',
+            'cat' => Menus::toCategory(Shop::id($category)),
+            'n' => 1,
+        ]);
+        Menus::inHeader('Panel cards', [
+            Menus::mega(Menus::item('i_new', 'New in', Menus::toAddress('/mm-new')), [
+                Menus::column('c_new', 12, [$products('b_bags', 'bags'), $products('b_hats', 'hats')]),
+            ]),
+        ]);
+
+        $nav = $this->printed();
+        $texts = static fn (string $class): array => array_map(
+            static fn (\DOMElement $element): string => trim($element->textContent),
+            $nav->all('.//*[' . PrintedNav::hasClass($class) . ']', $nav->item('i_new'))
+        );
+
+        self::assertSame(
+            ['cards' => 1, 'colours' => ['option_1'], 'blocks with nothing' => ['Nothing to show here yet.']],
+            [
+                'cards' => count($texts('mm__product')),
+                'colours' => $texts('mm__colours'),
+                'blocks with nothing' => $texts('mm__none'),
+            ]
         );
     }
 
@@ -373,6 +458,8 @@ class PanelMarkupTest extends TestCase
 
         $nav = $this->printed();
         $item = $nav->item('i_sale');
+        self::assertSame('b_linked', $nav->one('.//*[@data-mm-part="b_linked"]/a', $item)
+            ->getAttribute('data-mm-link'));
 
         $heading = 'Summer ' . self::TYPED_MARKUP;
 
@@ -475,11 +562,34 @@ class PanelMarkupTest extends TestCase
     {
         $renderer = Menus::get(BlockRenderers::class)->get($kind);
         self::assertNotNull($renderer, 'The kind has a renderer.');
+        $this->withBlockRenderers([$kind => $renderer]);
+    }
+
+    /**
+     * Read the colours of the products from another attribute for the rest of the test, as a shop's wiring does
+     */
+    private function withColoursOf(string $attributeCode): void
+    {
+        $colours = Menus::create(IndexedColoursReader::class, ['attributeCode' => $attributeCode]);
+        $this->withBlockRenderers(['products' => Menus::create(ProductsRenderer::class, [
+            'shown' => Menus::create(ShownProducts::class, ['coloursReader' => $colours]),
+            'kind' => 'products',
+            'template' => 'Hryvinskyi_MegaMenuFrontend::menu/block/products.phtml',
+        ])]);
+    }
+
+    /**
+     * Print the blocks with these renderers alone for the rest of the test
+     *
+     * @param array<string, BlockRendererInterface> $renderers
+     */
+    private function withBlockRenderers(array $renderers): void
+    {
         $objects = Bootstrap::getObjectManager();
         self::assertInstanceOf(ObjectManager::class, $objects);
         $objects->removeSharedInstance(BlockRenderers::class);
         $objects->addSharedInstance(
-            Menus::create(BlockRenderers::class, ['renderers' => [$kind => $renderer]]),
+            Menus::create(BlockRenderers::class, ['renderers' => $renderers]),
             BlockRenderers::class
         );
     }

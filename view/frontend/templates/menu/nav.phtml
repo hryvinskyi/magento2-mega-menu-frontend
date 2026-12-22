@@ -1,0 +1,59 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntries;
+use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuNav;
+use Magento\Framework\Escaper;
+
+/**
+ * The menu's `nav`: the Design as attributes, the attributes the script adapter needs, the script's config, what opens
+ * the menu on a phone — its own button for the drawer, and the platform's disclosure where no script runs — the head of
+ * the drawer, then the bar, each entry printed by its partial. Nothing around it — no styles, no stylesheet, nothing
+ * that starts a script — so the same markup is the whole of the menu that a page swaps in.
+ *
+ * An adapter's attribute names arrive checked to be plain attribute names the `nav` does not carry already; they
+ * are printed as they are, since escaping would turn characters such as `@` and `:` into entities that an
+ * attribute name does not decode. Their values are escaped.
+ *
+ * @var MenuNav $view
+ * @var MenuEntries $entries
+ * @var Escaper $escaper
+ */
+?>
+<nav class="<?= $escaper->escapeHtmlAttr($view->getClasses()) ?>"
+     aria-label="<?= $escaper->escapeHtmlAttr($view->getName()) ?>"
+     data-mm="<?= $escaper->escapeHtmlAttr($view->getMenuCode()) ?>"
+     data-mm-trigger="<?= $escaper->escapeHtmlAttr($view->getTrigger()) ?>"
+     data-mm-mobile="<?= $escaper->escapeHtmlAttr($view->getMobile()) ?>"
+     data-mm-anim="<?= $escaper->escapeHtmlAttr($view->getAnimation()) ?>"
+    <?php foreach ($view->getRootAttributes() as $name => $value): ?>
+        <?= /* @noEscape */ $name ?>="<?= $escaper->escapeHtmlAttr($value) ?>"
+    <?php endforeach; ?>>
+    <script type="application/json" data-mm-config><?= /* @noEscape */ $view->getConfig() ?></script>
+    <?php if ($view->hasBurger()): ?>
+        <button type="button" class="mm__burger" aria-expanded="false"
+                aria-controls="<?= $escaper->escapeHtmlAttr($view->getBarId()) ?>">
+            <span class="mm__sr"><?= $escaper->escapeHtml(__('Menu')) ?></span>
+        </button>
+    <?php endif; ?>
+    <?php if ($view->getPlainOpener() === MenuNav::OPENER_ALWAYS): ?>
+        <?= /* @noEscape */ $view->renderPlainOpener() ?>
+    <?php elseif ($view->getPlainOpener() === MenuNav::OPENER_WITHOUT_SCRIPT): ?>
+        <noscript><?= /* @noEscape */ $view->renderPlainOpener() ?></noscript>
+    <?php endif; ?>
+    <div class="mm__top">
+        <span class="mm__top-title"><?= $escaper->escapeHtml(__('Menu')) ?></span>
+        <button type="button" class="mm__close">
+            <span class="mm__sr"><?= $escaper->escapeHtml(__('Close the menu')) ?></span>
+        </button>
+    </div>
+    <ul class="mm__bar" id="<?= $escaper->escapeHtmlAttr($view->getBarId()) ?>">
+        <?php foreach ($entries->getEntries() as $entry): ?>
+            <?= /* @noEscape */ $entries->render($entry) ?>
+        <?php endforeach; ?>
+    </ul>
+</nav>

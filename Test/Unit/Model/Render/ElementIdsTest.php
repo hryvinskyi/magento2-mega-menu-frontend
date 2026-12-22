@@ -45,7 +45,7 @@ class ElementIdsTest extends TestCase
         self::assertSame($suffix, (new ElementIds())->suffix($menuCode, $blockName));
     }
 
-    public function testTheBarAndAPanelAreNamedByTheMenusIdentifierTheEntrysKeyAndThePrintsSuffix(): void
+    public function testTheBarAPanelAndTheBottomBarAreNamedByTheMenusIdentifierTheEntrysKeyAndThePrintsSuffix(): void
     {
         $ids = new ElementIds();
 
@@ -55,12 +55,16 @@ class ElementIdsTest extends TestCase
                 'mm-main-menu-p-i_bags',
                 'mm-main-menu--footer-bar',
                 'mm-main-menu--footer-p-i_bags',
+                'mm-main-menu-bottom',
+                'mm-main-menu--footer-bottom',
             ],
             [
                 $ids->bar('main-menu', ''),
                 $ids->panel('main-menu', '', 'i_bags'),
                 $ids->bar('main-menu', '--footer'),
                 $ids->panel('main-menu', '--footer', 'i_bags'),
+                $ids->bottomBar('main-menu', ''),
+                $ids->bottomBar('main-menu', '--footer'),
             ]
         );
     }

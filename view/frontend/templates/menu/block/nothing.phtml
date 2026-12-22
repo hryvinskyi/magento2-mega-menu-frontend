@@ -1,0 +1,21 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenBlockInterface;
+use Magento\Framework\Escaper;
+
+/**
+ * A block that has nothing to show, as the person editing the menu sees it: its heading, and that it is empty
+ *
+ * @var WrittenBlockInterface $part
+ * @var Escaper $escaper
+ */
+?>
+<?php if ($part->getTitle() !== ''): ?>
+    <p class="mm__title"><?= $escaper->escapeHtml($part->getTitle()) ?></p>
+<?php endif; ?>
+<p class="mm__none"><?= $escaper->escapeHtml(__('Nothing to show here yet.')) ?></p>

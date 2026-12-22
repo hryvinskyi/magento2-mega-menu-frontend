@@ -84,6 +84,13 @@ function pointOver(target: HTMLElement): void {
     target.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
 }
 
+/** Clicks with the main button, holding Control when asked; answers the event. */
+function click(target: HTMLElement, init: { readonly ctrlKey?: boolean; readonly clientY?: number } = {}): MouseEvent {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, ...init });
+    target.dispatchEvent(event);
+    return event;
+}
+
 describe('the core on the server-written menu', () => {
     it('marks the menu ready, and a control opens its submenu saying it now hides it, and closes it again', () => {
         const nav = page();
@@ -151,6 +158,66 @@ describe('the core on the server-written menu', () => {
         assert.equal(element('#tabpanel-totes').hidden, true);
         assert.equal(document.activeElement, satchels);
         assert.equal(arrow.defaultPrevented, true);
+    });
+
+    it('shows the panel of the tab clicked and stays on the page, and leaves a click for a new tab to the browser', () => {
+        const nav = page();
+        start(nav);
+        element('.mm__toggle').click();
+        const totes = element('#tab-totes');
+        const satchels = element('#tab-satchels');
+
+        const plain = click(totes);
+        const forNewTab = click(satchels, { ctrlKey: true });
+
+        assert.deepEqual(
+            {
+                'the tab clicked is selected': totes.getAttribute('aria-selected'),
+                'its panel is hidden': element('#tabpanel-totes').hidden,
+                'the click stays on the page': plain.defaultPrevented,
+                'the click for a new tab stays on the page': forNewTab.defaultPrevented,
+            },
+            {
+                'the tab clicked is selected': 'true',
+                'its panel is hidden': false,
+                'the click stays on the page': true,
+                'the click for a new tab stays on the page': false,
+            },
+        );
+    });
+
+    it('closes the submenu on a click on the shade the open panel casts below the menu, and not on the bar', () => {
+        const nav = page();
+        const toggle = element('.mm__toggle');
+        nav.getBoundingClientRect = () => new DOMRect(0, 100, 1280, 48);
+        start(nav);
+        toggle.click();
+
+        click(nav, { clientY: 120 });
+        const afterTheBar = toggle.getAttribute('aria-expanded');
+        click(nav, { clientY: 700 });
+
+        assert.deepEqual([afterTheBar, toggle.getAttribute('aria-expanded')], ['true', 'false']);
+    });
+
+    it('opens the submenu of an item inside an open one when the pointer rests on the item', async () => {
+        const nav = page({ config: '{"hoverDelay":0,"barFrom":768,"submenus":null}' });
+        element(`#${PANEL}`).innerHTML = '<ul class="mm__list"><li class="mm__item" id="inner">'
+            + '<a class="mm__link" href="/bags/totes.html">Totes</a>'
+            + '<button type="button" class="mm__toggle" aria-expanded="false" aria-controls="mm-inner"></button>'
+            + '<div class="mm__panel mm__panel--drop" id="mm-inner" data-mm-panel></div></li></ul>';
+        start(nav);
+        element('.mm__toggle').click();
+
+        pointOver(element('#inner > .mm__link'));
+        await new Promise((resolve) => {
+            setTimeout(resolve, 20);
+        });
+
+        assert.deepEqual(
+            [element('[data-mm-key="i_bags"]'), element('#inner')].map((item) => item.hasAttribute('data-mm-open')),
+            [true, true],
+        );
     });
 
     it('opens the drawer from the menu button on a narrow screen, and a control makes its submenu the screen', () => {
@@ -246,6 +313,25 @@ describe('the core on a menu whose submenus are not in the page', () => {
         assert.deepEqual(handed, [[panel]]);
         assert.deepEqual(detail, { panels: [panel] });
         assert.equal(panel.querySelector('a')?.getAttribute('aria-current'), 'page');
+    });
+
+    it('fills a panel in place of the head the page printed in it, and keeps the focus on the same control', async () => {
+        const nav = page({ config: CONFIG, emptyPanels: true });
+        const panel = element(`#${PANEL}`);
+        panel.innerHTML = BAGS_PANEL;
+        const [printed] = Array.from(panel.children);
+        answering(`<div data-mm-for="${PANEL}">${BAGS_PANEL}</div>`);
+        const loaded = new Promise<void>((resolve) => {
+            nav.addEventListener('mm:loaded', () => resolve());
+        });
+        start(nav);
+
+        element(`#${PANEL} .mm__back`).focus();
+        await loaded;
+
+        assert.equal(panel.querySelectorAll('.mm__head').length, 1);
+        assert.equal(printed?.isConnected, false);
+        assert.equal(document.activeElement, element(`#${PANEL} .mm__back`));
     });
 
     it('marks the links moved in that lead where the link the server marked leads, and no other', async () => {

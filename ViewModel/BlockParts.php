@@ -24,7 +24,7 @@ use Magento\Framework\View\Element\Block\ArgumentInterface;
 
 /**
  * What the parts inside a block of one printed menu are printed from: their pictures, the classes of their links,
- * the words of an "All …" link, and what a block's own ids end with
+ * the classes and the words of an "All …" link, and what a block's own ids end with
  *
  * The template of a kind of block receives one as `$view`, and the renderer of that kind is handed the same object;
  * both read it through `BlockViewInterface`. A picture waits for its panel, or loads with the page, as this menu's
@@ -42,13 +42,15 @@ class BlockParts implements BlockViewInterface, ArgumentInterface
      * @param ElementIds $ids
      * @param Partials $partials
      * @param PrintedMenu $printed The print these parts belong to
+     * @param WrittenLinkInterface|null $head The link in the head of the panel these parts stand in; null for none
      */
     public function __construct(
         private readonly PictureAttributes $pictureAttributes,
         private readonly EntryClasses $classes,
         private readonly ElementIds $ids,
         private readonly Partials $partials,
-        private readonly PrintedMenu $printed
+        private readonly PrintedMenu $printed,
+        private readonly ?WrittenLinkInterface $head = null
     ) {
     }
 
@@ -71,6 +73,14 @@ class BlockParts implements BlockViewInterface, ArgumentInterface
     /**
      * @inheritDoc
      */
+    public function getCustomerGroupId(): int
+    {
+        return $this->printed->customerGroupId();
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getBlockName(WrittenBlockInterface $block): string
     {
         return $this->ids->block($this->printed->code(), $this->printed->idSuffix(), $block->getKey());
@@ -87,9 +97,17 @@ class BlockParts implements BlockViewInterface, ArgumentInterface
     /**
      * @inheritDoc
      */
+    public function getAllClasses(WrittenLinkInterface $link): string
+    {
+        return $this->classes->ofAllLink($link, $this->head);
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function getAllText(WrittenEntryInterface $entry): string
     {
-        return $this->printed->allText($entry->getTitle());
+        return $this->printed->allText($entry->getTitle(), $entry->getLink(), $entry->getCount());
     }
 
     /**

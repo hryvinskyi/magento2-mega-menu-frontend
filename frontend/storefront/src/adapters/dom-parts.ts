@@ -9,13 +9,25 @@
  * control names in `aria-controls`.
  */
 
+/** The control of a submenu that stands beside its item's link. */
+export const TOGGLE = '.mm__toggle';
+
 /** The control of a submenu: the button beside an item's link, or the item's title when submenus open on click. */
-export const CONTROL = '.mm__toggle,.mm__link--toggle';
+export const CONTROL = `${TOGGLE},.mm__link--toggle`;
 
 /** An item of the bar itself, not of a submenu. */
 export const BAR_ITEM = '.mm__bar > .mm__item';
 
+/** An item of the bar or of a submenu's list. */
+export const ITEM = '.mm__item';
+
 export const TAB = '[role="tab"]';
+
+/**
+ * A button that opens and closes a menu's drawer from elsewhere in the page, such as the bottom bar's Menu; it names
+ * the list of its menu in `aria-controls`, as the menu's own burger does, which is found by its class.
+ */
+export const DRAWER_TOGGLE = '[data-mm-drawer-toggle]';
 
 /** The element with `id`, when it is part of the menu. */
 export function partById(nav: HTMLElement, id: string): HTMLElement | null {

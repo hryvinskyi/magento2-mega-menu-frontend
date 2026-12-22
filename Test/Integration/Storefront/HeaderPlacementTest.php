@@ -10,22 +10,29 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Storefront;
 
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
+use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PanelShop as Shop;
+use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PrintedNav;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PublishedMenus as Menus;
+use Magento\Customer\Model\Session as CustomerSession;
+use Magento\Customer\Test\Fixture\Customer as CustomerFixture;
 use Magento\Framework\App\Response\Http as HttpResponse;
 use Magento\Framework\View\LayoutInterface;
 use Magento\TestFramework\Fixture\AppArea;
 use Magento\TestFramework\Fixture\Config;
+use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\TestCase\AbstractController;
 
 /**
  * A menu published in the header of a store view takes the place of the theme's own top menu on its pages; the
- * theme's menu block is left out of the layout, so its category tree is never loaded
+ * theme's menu block is left out of the layout, so its category tree is never loaded. On a phone the foot of its drawer
+ * stands under its list, and its bottom bar outside the header
  */
 #[AppArea('frontend'), DbIsolation(true)]
 class HeaderPlacementTest extends AbstractController
 {
     private const THEMES_MENU = 'catalog.topnav';
+    private const BOTTOM_BAR = '//nav[@data-mm-bottom]';
 
     public function testAPublishedHeaderMenuTakesTheThemesPlaceAndTheThemesMenuIsNotBuilt(): void
     {
@@ -40,6 +47,51 @@ class HeaderPlacementTest extends AbstractController
                 "the theme's menu" => $this->themesMenuIsInTheLayout(),
             ]
         );
+    }
+
+    public function testTheFootOfTheDrawerStandsUnderTheListAndTheBottomBarOutsideTheHeader(): void
+    {
+        Menus::inHeader('Placement phone', [Menus::item('i_sale', 'Sale')], ['bottomBar' => true]);
+
+        $this->dispatch('/');
+
+        $page = $this->page();
+        self::assertSame(
+            [
+                'the foot, after the menu in its section' => 1.0,
+                'it leads a visitor' => ['Sign in', true],
+                'the bottom bar' => 1.0,
+                'it names the list of the menu' => $page->evaluate('string(//nav[@data-mm]/ul/@id)'),
+                'inside the header or its sections' => 0.0,
+            ],
+            [
+                'the foot, after the menu in its section' => $page->evaluate(
+                    'count(//nav[@data-mm]/following-sibling::div[' . PrintedNav::hasClass('mm__foot') . '])'
+                ),
+                'it leads a visitor' => $this->account($page, 'customer/account/login'),
+                'the bottom bar' => $page->evaluate('count(' . self::BOTTOM_BAR . ')'),
+                'it names the list of the menu' => $page->evaluate('string(' . self::BOTTOM_BAR . '/@data-mm-bottom)'),
+                'inside the header or its sections' => $page->evaluate(
+                    'count(' . self::BOTTOM_BAR . '[ancestor::header or ancestor::*['
+                        . PrintedNav::hasClass('nav-sections') . ']])'
+                ),
+            ]
+        );
+    }
+
+    #[DataFixture(CustomerFixture::class, as: 'customer')]
+    public function testTheFootOfTheDrawerLeadsACustomerWhoIsSignedInToTheAccount(): void
+    {
+        Menus::inHeader('Placement signed in', [Menus::item('i_sale', 'Sale')]);
+        $session = Menus::get(CustomerSession::class);
+        $session->loginById(Shop::id('customer'));
+
+        try {
+            $this->dispatch('/');
+            self::assertSame(['Account', true], $this->account($this->page(), 'customer/account'));
+        } finally {
+            $session->logout();
+        }
     }
 
     public function testWithoutAMenuInTheHeaderTheThemesMenuIsRenderedAsBefore(): void
@@ -82,7 +134,32 @@ class HeaderPlacementTest extends AbstractController
 
     private function printsOurMenu(): bool
     {
-        return str_contains($this->body(), '<nav class="mm"');
+        return str_contains($this->body(), 'data-mm=') || str_contains($this->body(), 'mm__foot');
+    }
+
+    /**
+     * What the first line of the drawer's foot says, and whether it leads to an address
+     *
+     * @param \DOMXPath $page
+     * @param string $path
+     * @return array{string, bool}
+     */
+    private function account(\DOMXPath $page, string $path): array
+    {
+        $links = $page->query('//div[' . PrintedNav::hasClass('mm__foot') . ']/a');
+        $link = $links === false ? null : $links->item(0);
+
+        return $link instanceof \DOMElement
+            ? [trim($link->textContent), str_contains($link->getAttribute('href'), '/' . $path . '/')]
+            : ['', false];
+    }
+
+    private function page(): \DOMXPath
+    {
+        $document = new \DOMDocument();
+        $document->loadHTML($this->body(), LIBXML_NOERROR | LIBXML_NOWARNING);
+
+        return new \DOMXPath($document);
     }
 
     private function themesMenuIsInTheLayout(): bool

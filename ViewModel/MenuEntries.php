@@ -12,6 +12,7 @@ namespace Hryvinskyi\MegaMenuFrontend\ViewModel;
 use Hryvinskyi\MegaMenuApi\Api\Data\MenuDesignInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenEntryInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenLinkInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenSubmenuInterface;
 use Hryvinskyi\MegaMenuFrontend\Api\EntryListInterface;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\ElementIds;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\EntryClasses;
@@ -21,8 +22,8 @@ use Hryvinskyi\MegaMenuFrontend\Model\Render\SubmenuRenderers;
 use Magento\Framework\View\Element\Block\ArgumentInterface;
 
 /**
- * What an entry of one printed menu is: its item and link, the control and panel of its submenu, and the words that
- * name it to a screen reader
+ * What an entry of one printed menu is: its item and link, the icon or picture beside its title, the control and
+ * panel of its submenu, and the words that name it to a screen reader
  *
  * The templates of an entry and of a panel's head receive one as `$view`; the template of a kind of submenu that
  * holds entries receives it as `$entries`, which reads it through `EntryListInterface`. What stands inside a
@@ -35,11 +36,6 @@ class MenuEntries implements EntryListInterface, ArgumentInterface
     private const ENTRY_TEMPLATE = 'Hryvinskyi_MegaMenuFrontend::menu/entry.phtml';
     private const HEAD_TEMPLATE = 'Hryvinskyi_MegaMenuFrontend::menu/head.phtml';
     private const PANEL = 'mm__panel';
-
-    /**
-     * @var MenuPanels|null
-     */
-    private ?MenuPanels $panels = null;
 
     /**
      * @param EntryClasses $classes
@@ -67,6 +63,16 @@ class MenuEntries implements EntryListInterface, ArgumentInterface
     public function getEntries(): array
     {
         return $this->printed->entries();
+    }
+
+    /**
+     * The stamp travels inside the panel so it survives insertion into an older bar.
+     *
+     * @return string
+     */
+    public function getPanelHash(): string
+    {
+        return $this->printed->menu()->getHead()->getSubmenusHash();
     }
 
     /**
@@ -100,6 +106,29 @@ class MenuEntries implements EntryListInterface, ArgumentInterface
     }
 
     /**
+     * Get the classes of an entry's title: its link, its text, or the control of its submenu
+     *
+     * @param WrittenEntryInterface $entry
+     * @param WrittenLinkInterface|null $link The link the title is, when it is one
+     * @return string
+     */
+    public function getTitleClasses(WrittenEntryInterface $entry, ?WrittenLinkInterface $link): string
+    {
+        return $this->classes->ofTitle($entry, $link);
+    }
+
+    /**
+     * Render the icon or the picture an entry shows beside its title
+     *
+     * @param WrittenEntryInterface $entry
+     * @return string '' when the entry shows neither, or its icon has no drawing
+     */
+    public function renderBeside(WrittenEntryInterface $entry): string
+    {
+        return $this->printed->beside($entry);
+    }
+
+    /**
      * Whether a submenu opens on click, so that an entry's title is the control of its submenu
      *
      * @return bool
@@ -110,7 +139,8 @@ class MenuEntries implements EntryListInterface, ArgumentInterface
     }
 
     /**
-     * Whether the panels of the bar are printed empty, for the page's script to fill with the submenus it asks for
+     * Whether the panels of the bar are printed with their heads only, for the page's script to fill with the
+     * submenus it asks for
      *
      * @return bool
      */
@@ -145,6 +175,32 @@ class MenuEntries implements EntryListInterface, ArgumentInterface
     }
 
     /**
+     * Get the name an entry's panel goes by as a region of the page
+     *
+     * A dropdown is a list of links beside its control and needs none.
+     *
+     * @param WrittenEntryInterface $entry
+     * @return string The entry's title; '' for the panel of a dropdown
+     */
+    public function getPanelLabel(WrittenEntryInterface $entry): string
+    {
+        $kind = $entry->getSubmenu()?->getKind() ?? WrittenSubmenuInterface::DROPDOWN;
+
+        return $kind === WrittenSubmenuInterface::DROPDOWN ? '' : $entry->getTitle();
+    }
+
+    /**
+     * Render the head an entry's panel starts with
+     *
+     * @param WrittenEntryInterface $entry
+     * @return string
+     */
+    public function renderHead(WrittenEntryInterface $entry): string
+    {
+        return $this->partials->render(self::HEAD_TEMPLATE, ['view' => $this, 'entry' => $entry]);
+    }
+
+    /**
      * Render what an entry's panel holds: its head, then the submenu as its kind prints it
      *
      * @param WrittenEntryInterface $entry
@@ -152,14 +208,16 @@ class MenuEntries implements EntryListInterface, ArgumentInterface
      */
     public function renderPanelContent(WrittenEntryInterface $entry): string
     {
-        $head = $this->partials->render(self::HEAD_TEMPLATE, ['view' => $this, 'entry' => $entry]);
+        $head = $this->renderHead($entry);
         $submenu = $entry->getSubmenu();
         $renderer = $submenu === null ? null : $this->submenus->get($submenu->getKind());
         if ($renderer === null) {
             return $head;
         }
 
-        return $head . $this->panels()->renderSubmenu($renderer->getTemplate(), $entry, $this);
+        $panel = $this->panelViews->create(['printed' => $this->printed, 'head' => $entry->getLink()]);
+
+        return $head . $panel->renderSubmenu($renderer->getTemplate(), $entry, $this);
     }
 
     /**
@@ -187,21 +245,13 @@ class MenuEntries implements EntryListInterface, ArgumentInterface
     /**
      * Get the text of the link at the head of a panel that leads to the entry's own target
      *
+     * It is "All ‹title›" for a category and the title alone for anything else.
+     *
      * @param WrittenEntryInterface $entry
      * @return string
      */
     public function getAllText(WrittenEntryInterface $entry): string
     {
-        return $this->printed->allText($entry->getTitle());
-    }
-
-    /**
-     * What the inside of a panel is printed from, made on first use
-     *
-     * @return MenuPanels
-     */
-    private function panels(): MenuPanels
-    {
-        return $this->panels ??= $this->panelViews->create(['printed' => $this->printed]);
+        return $this->printed->allText($entry->getTitle(), $entry->getLink(), null);
     }
 }

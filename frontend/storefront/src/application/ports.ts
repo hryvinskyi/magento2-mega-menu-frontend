@@ -17,11 +17,23 @@ export interface MenuView<Panel> {
     focusControl(submenu: string): void;
     /** Moves the focus into the screen of `submenu`, onto its way back. */
     focusScreen(submenu: string): void;
-    focusBurger(): void;
+    /** Moves the focus into the open drawer, onto its close button. */
+    focusDrawer(): void;
+    /** Gives the focus back to the button that opened the drawer. */
+    focusOpener(): void;
+    /**
+     * Whether the whole row of an item with a submenu is the control of that submenu, as in the drawer, and its link
+     * is out of reach; otherwise the item keeps its link and the control stands beside it.
+     */
+    rowsOpenWhole(on: boolean): void;
+    /** Whether the head the page printed for `submenu` links to its item's target. */
+    leadsOn(submenu: string): boolean;
+    /** Scrolls the item of `submenu` back into sight when folding another submenu moved it away. */
+    keepInSight(submenu: string): void;
     selectTab(tab: string, focus: boolean): void;
     /** Says whether submenus are being fetched. */
     loading(on: boolean): void;
-    /** Moves the submenus of an answer into their panels; returns the panels it filled. */
+    /** Puts the submenus of an answer into their panels, in place of what these hold; returns the panels it filled. */
     insert(html: string): readonly Panel[];
     /** Marks the link to the page being viewed, unless a link is marked already. */
     markCurrentPage(): void;
@@ -43,6 +55,8 @@ export interface SubmenuSource {
 export interface SubmenuStore {
     read(name: string): string | null;
     write(name: string, value: string): void;
+    /** Removes what is stored under a name that starts with `under` and is stale. */
+    prune(under: string, isStale: (raw: string | null) => boolean): void;
 }
 
 export interface Clock {
@@ -54,4 +68,9 @@ export interface Clock {
 export interface MenuHooks<Panel> {
     /** Submenus that arrived after the page were moved into these panels; called once. */
     submenusInserted?(panels: readonly Panel[]): void;
+    /**
+     * A person opened this submenu, by its control or by resting the pointer on its item, and its content is shown;
+     * called once for each opening. What the page shows by itself is not told.
+     */
+    submenuOpened?(submenu: string): void;
 }

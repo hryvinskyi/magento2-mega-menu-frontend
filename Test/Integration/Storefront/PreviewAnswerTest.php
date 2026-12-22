@@ -11,13 +11,25 @@ namespace Hryvinskyi\MegaMenuFrontend\Test\Integration\Storefront;
 
 use Hryvinskyi\MegaMenu\Test\Integration\Fixture\RecordingEventManager;
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuSwitchInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\MenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenMenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\KeptDraftMenuInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\KeptDraftsInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
 use Hryvinskyi\MegaMenuFrontend\Block\Preview;
+use Hryvinskyi\MegaMenuFrontend\Block\PreviewScript;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAnswer;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\AskedAddresses;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\DraftedMenus;
+use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PanelShop;
 use Hryvinskyi\MegaMenuFrontend\Test\Integration\Fixture\PublishedMenus as Menus;
+use Magento\Catalog\Test\Fixture\Category as CategoryFixture;
+use Magento\Catalog\Test\Fixture\Product as ProductFixture;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\Event\ManagerInterface;
+use Magento\Framework\ObjectManager\ResetAfterRequestInterface;
 use Magento\Framework\View\LayoutFactory;
 use Magento\Framework\View\LayoutInterface;
 use Magento\Store\Model\ScopeInterface;
@@ -25,6 +37,7 @@ use Magento\TestFramework\Fixture\AppArea;
 use Magento\TestFramework\Fixture\AppIsolation;
 use Magento\TestFramework\Fixture\Cache;
 use Magento\TestFramework\Fixture\Config;
+use Magento\TestFramework\Fixture\DataFixture;
 use Magento\TestFramework\Fixture\DbIsolation;
 use Magento\TestFramework\Helper\Bootstrap;
 use Magento\TestFramework\ObjectManager as TestObjectManager;
@@ -32,8 +45,8 @@ use Magento\TestFramework\TestCase\AbstractController;
 
 /**
  * The address a draft is previewed at, asked through the application: it shows the draft of the store view it names
- * and never the published menu, it is kept by nothing, it leaves the storefront exactly as it was, and an address
- * altered by one character is not found at all
+ * and never the published menu, as the visit it names, it is kept by nothing, it leaves the storefront exactly as it
+ * was, and an address altered by one character is not found at all; the draft's own styles are printed with it
  */
 #[
     AppArea('frontend'),
@@ -61,6 +74,13 @@ class PreviewAnswerTest extends AbstractController
      * The attribute that script reads the origin of that screen from
      */
     private const TELLS = 'data-mm-editor';
+
+    /**
+     * The customer groups of a fresh installation: a visitor who has not signed in, and Wholesale
+     */
+    private const GUEST = 0;
+    private const WHOLESALE = 2;
+    private const RETAILER = 3;
 
     /**
      * The tables the storefront reads a menu from, and the rows that decide when it is written again
@@ -134,6 +154,38 @@ class PreviewAnswerTest extends AbstractController
         );
     }
 
+    public function testARenderOfTheDraftPrintsTheDraftsOwnStylesRatherThanLinkingTheLiveStylesheet(): void
+    {
+        $menu = Menus::inHeader('Preview styles', [
+            Menus::with(Menus::item('i_live', 'What is published'), ['ds' => ['bg' => '#a13a1c']]),
+        ]);
+        $this->draftOf($menu, [
+            Menus::with(Menus::item('i_draft', 'What is drafted'), ['ds' => ['bg' => '#1f3a2e']]),
+        ]);
+        $this->asked($this->previewOf($menu, self::EDITOR));
+
+        $html = $this->rendered();
+
+        preg_match_all('#<style[^>]*>(.*?)</style>#s', $html, $styles);
+        $own = implode('', array_filter(
+            $styles[1],
+            static fn (string $style): bool => str_contains($style, 'data-mm-part')
+        ));
+        self::assertSame(
+            [
+                'the draft\'s own rules, inline' => true,
+                'the published menu\'s' => false,
+                'a link to the stylesheet the storefront serves' => false,
+            ],
+            [
+                'the draft\'s own rules, inline' => str_contains($own, '[data-mm-part="i_draft"]')
+                    && str_contains($own, '#1f3a2e'),
+                'the published menu\'s' => str_contains($own, 'i_live'),
+                'a link to the stylesheet the storefront serves' => str_contains($html, 'mega_menu/styles'),
+            ]
+        );
+    }
+
     public function testAnAddressWithOneCharacterAlteredIsNotFoundAndNothingIsRendered(): void
     {
         $menu = Menus::inHeader('Preview forged', [Menus::item('i_live', 'What is published')]);
@@ -167,6 +219,94 @@ class PreviewAnswerTest extends AbstractController
                 'status' => $this->answer()->getHttpResponseCode(),
                 'says the menu is not shown here' => str_contains($body, 'data-mm-preview="off"'),
                 'a bar rendered' => str_contains($body, 'mm__bar'),
+            ]
+        );
+    }
+
+    #[
+        DataFixture(CategoryFixture::class, ['name' => 'Bags', 'url_key' => 'mm-preview-bags'], as: 'bags'),
+        DataFixture(
+            ProductFixture::class,
+            [
+                'category_ids' => ['$bags.id$'],
+                'price' => 40,
+                'tier_prices' => [['customer_group_id' => self::RETAILER, 'qty' => 1, 'value' => 25]],
+            ],
+            as: 'tote'
+        ),
+    ]
+    public function testAProductIsPricedForTheCustomerGroupThePreviewIsSeenAs(): void
+    {
+        PanelShop::ready([PanelShop::id('bags')], [PanelShop::id('tote')]);
+        $this->rulePrice(PanelShop::id('tote'), self::WHOLESALE, 20);
+        $menu = Menus::inHeader('Preview prices', [Menus::item('i_live', 'What is published')]);
+        $token = $this->keptDraftOf($menu, [
+            Menus::mega(Menus::item('i_bags', 'Bags', Menus::toAddress('/mm-bags')), [
+                Menus::column('c_new', 12, [
+                    Menus::block('b_new', 'products', [
+                        'src' => 'new',
+                        'cat' => Menus::toCategory(PanelShop::id('bags')),
+                        'n' => 1,
+                    ]),
+                ]),
+            ]),
+        ]);
+
+        self::assertSame(
+            ['as a guest' => '40', 'by a price of the group' => '25', 'by a catalogue price rule' => '20'],
+            [
+                'as a guest' => $this->finalPriceSeen($menu, self::GUEST, $token),
+                'by a price of the group' => $this->finalPriceSeen($menu, self::RETAILER, $token),
+                'by a catalogue price rule' => $this->finalPriceSeen($menu, self::WHOLESALE, $token),
+            ]
+        );
+    }
+
+    public function testHeaderAndScriptShareOneDraftPerVisitEvenWhenTheTokenIsReplacedBetweenThem(): void
+    {
+        $menu = Menus::inHeader('Preview as a visit', [Menus::item('i_live', 'What is published')]);
+        $token = $this->keptDraftOf($menu, [
+            Menus::item('i_trade', 'Trade prices', null, Menus::rule('customer_group', '()', (string)self::WHOLESALE)),
+            Menus::item('i_all', 'For everyone'),
+        ]);
+        $drafts = Menus::get(KeptDraftsInterface::class);
+        $content = $drafts->contentOf($token, $menu->getId());
+        self::assertNotNull($content);
+        $source = Menus::get(KeptDraftMenuInterface::class);
+        $reads = 0;
+        $counter = $this->createStub(KeptDraftMenuInterface::class);
+        $counter->method('editedMenuOf')->willReturnCallback(
+            static function (string $key, int $menuId, int $storeId) use ($source, &$reads): ?WrittenMenuInterface {
+                ++$reads;
+
+                return $source->editedMenuOf($key, $menuId, $storeId);
+            }
+        );
+        $objects = Bootstrap::getObjectManager();
+        self::assertInstanceOf(TestObjectManager::class, $objects);
+        $objects->addSharedInstance($counter, KeptDraftMenuInterface::class, true);
+
+        $this->asked($this->previewAs($menu, self::GUEST) . '&draft=' . $token);
+        $guest = $this->rendered();
+        $next = $drafts->keep($menu->getId(), $content, $token);
+        $guest .= $this->script();
+        $guestReads = $reads;
+
+        $this->asked($this->previewAs($menu, self::WHOLESALE) . '&draft=' . $next);
+        $wholesale = $this->rendered() . $this->script();
+
+        self::assertSame(
+            [
+                'guest draft reads' => 1,
+                'as a guest' => ['for Wholesale' => false, 'for everyone' => true, 'hidden' => ['i_trade']],
+                'wholesale draft reads' => 1,
+                'as Wholesale' => ['for Wholesale' => true, 'for everyone' => true, 'hidden' => []],
+            ],
+            [
+                'guest draft reads' => $guestReads,
+                'as a guest' => $this->seenIn($guest),
+                'wholesale draft reads' => $reads - $guestReads,
+                'as Wholesale' => $this->seenIn($wholesale),
             ]
         );
     }
@@ -224,10 +364,81 @@ class PreviewAnswerTest extends AbstractController
     private function rendered(): string
     {
         Menus::newRequest();
+        $answer = Bootstrap::getObjectManager()->get(PreviewAnswer::class);
+        if ($answer instanceof ResetAfterRequestInterface) {
+            $answer->_resetState();
+        }
         $block = Menus::get(LayoutFactory::class)->create()->createBlock(Preview::class);
         self::assertInstanceOf(Preview::class, $block);
 
         return $block->toHtml();
+    }
+
+    /**
+     * Gives a product the price a catalogue price rule has for a customer group, on the days around today
+     */
+    private function rulePrice(int $productId, int $customerGroupId, int $price): void
+    {
+        $resource = Menus::get(ResourceConnection::class);
+        foreach (['yesterday', 'today', 'tomorrow'] as $day) {
+            $resource->getConnection()->insert($resource->getTableName('catalogrule_product_price'), [
+                'rule_date' => (new \DateTimeImmutable($day))->format('Y-m-d'),
+                'website_id' => 1,
+                'customer_group_id' => $customerGroupId,
+                'product_id' => $productId,
+                'rule_price' => $price,
+            ]);
+        }
+    }
+
+    /**
+     * The final price of the only product in a kept draft, as a visitor of a customer group sees it
+     */
+    private function finalPriceSeen(MenuInterface $menu, int $customerGroupId, string $token): string
+    {
+        $this->asked($this->previewAs($menu, $customerGroupId) . '&draft=' . $token);
+        preg_match('#data-price-amount="([^"]+)"\s+data-price-type="finalPrice"#', $this->rendered(), $found);
+
+        return $found[1] ?? '';
+    }
+
+    /**
+     * The address of a menu's draft rendered as a visitor of a customer group sees the home page
+     */
+    private function previewAs(MenuInterface $menu, int $customerGroupId): string
+    {
+        $visit = Menus::get(PreviewVisitFactoryInterface::class)
+            ->create($customerGroupId, '2026-12-10', '', null, null);
+
+        return Menus::get(PreviewAddressInterface::class)
+            ->urlOf($menu->getId(), Menus::STORE_VIEW, self::EDITOR, $visit);
+    }
+
+    /**
+     * The script for the same request as the header
+     */
+    private function script(): string
+    {
+        $block = Menus::get(LayoutFactory::class)->create()->createBlock(PreviewScript::class);
+        self::assertInstanceOf(PreviewScript::class, $block);
+
+        return $block->toHtml();
+    }
+
+    /**
+     * Which of the two parts a render shows, and the parts it says its visit hid
+     *
+     * @return array{'for Wholesale': bool, 'for everyone': bool, hidden: mixed}
+     */
+    private function seenIn(string $html): array
+    {
+        preg_match('#<script type="application/json" data-mm-hidden>(.*?)</script>#s', $html, $found);
+
+        return [
+            'for Wholesale' => str_contains($html, 'Trade prices'),
+            'for everyone' => str_contains($html, 'For everyone'),
+            'hidden' => json_decode($found[1] ?? 'null', true),
+        ];
     }
 
     /**

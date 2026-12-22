@@ -10,18 +10,27 @@
  * - Every closed panel, every drawer screen and every hidden tab panel takes no part in layout.
  * - From the breakpoint its bar starts at, the bar's box: its height, its padding and the type of its links. The
  *   full stylesheet never changes any of them, so nothing moves when it arrives.
- * - Below that breakpoint, the rows of the menu as a list in a drawer.
+ * - Below that breakpoint, the rows of the menu as a list. A menu with a button of its own, or with the plain opener
+ *   for a phone that runs no script (`mm__open`), is closed until one of them opens it; the plain opener then shows
+ *   every submenu under its item, since nothing could open one.
+ * - What belongs to an open drawer (its head, the head of a level, its foot) and the bottom bar are left out of layout;
+ *   the full stylesheet shows them.
+ * - An entry's icon or picture beside its title, before it or above it, each in a box of one size whatever the theme
+ *   says of pictures (`--mm-icon`). The bar is as high as its tallest item; a title fills that height, so the mark of
+ *   an open item lies on the bar's lower edge. An item with a background of its own is a box in the middle instead,
+ *   whose padding and place the menu's own stylesheet sets as `--mm-box-*` properties on its link.
  *
- * The custom properties are defaults a theme overrides on `.mm` (they carry no weight: `:where`). The tool that
- * writes the style sheets turns each `@media (--mm-bar)` and `@media (--mm-drawer)` block into one media query per
+ * The custom properties are defaults a theme overrides on `.mm`, and on `[data-mm-dialog]` for the drawer's own box
+ * (they carry no weight: `:where`). The tool that writes the style sheets turns each `@media (--mm-bar)` and `@media (--mm-drawer)` block into one media query per
  * breakpoint, and `.mm--bar` into the class of a menu whose bar starts there.
  */
-:where(.mm) {
+:where(.mm, [data-mm-dialog]) {
     --mm-ink: #333;
     --mm-hl: #c4281c;
+    --mm-hl-ink: #fff;
     --mm-max-width: 1280px;
     --mm-gutter: 20px;
-    --mm-row-height: 52px;
+    --mm-row-height: 54px;
 }
 
 .mm {
@@ -64,25 +73,70 @@
 }
 
 .mm__badge {
-    margin-left: 6px;
+    margin-inline-start: 7px;
     padding: 2px 6px 1px;
     border-radius: 9px;
     background: var(--mm-hl);
-    color: #fff;
-    font-size: 10px;
+    color: var(--mm-hl-ink);
+    font-size: 9.5px;
     font-weight: 600;
+    line-height: 1.4;
     letter-spacing: .06em;
+    text-transform: none;
     white-space: nowrap;
 }
 
 .mm__link--ext::after {
-    content: "\2197";
-    margin-left: 4px;
+    content: "";
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-inline: 7px 3px;
 }
 
 .mm__burger {
+    display: inline-grid;
+    place-items: center;
     width: 44px;
     height: 44px;
+}
+
+.mm__link > :is(.mm__icon, .mm__pic) {
+    flex: none;
+    width: var(--mm-icon, 18px);
+    height: var(--mm-icon, 18px);
+    margin-inline-end: 7px;
+    vertical-align: middle;
+}
+
+.mm__link > .mm__pic {
+    --mm-icon: 22px;
+    margin-inline-end: 8px;
+    object-fit: cover;
+}
+
+.mm__link--above {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+.mm__link--above > .mm__pic {
+    --mm-icon: 44px;
+}
+
+.mm__link--above > :is(.mm__icon, .mm__pic) {
+    margin-inline-end: 0;
+}
+
+.mm__open,
+.mm__top,
+.mm__level,
+.mm.mm__foot,
+.mm.mm__bottom {
+    display: none;
 }
 
 @media (--mm-bar) {
@@ -109,19 +163,40 @@
         display: flex;
         align-items: center;
         gap: 2px;
+        min-height: var(--mm-bar-height, 48px);
         color: var(--mm-item-ink, var(--mm-bar-ink, var(--mm-ink)));
     }
 
     .mm--bar > .mm__bar > .mm__item > .mm__link {
+        --mm-icon: 20px;
         display: flex;
         align-items: center;
-        height: var(--mm-bar-height, 48px);
+        align-self: var(--mm-box-self, stretch);
+        padding: var(--mm-box-py, 0) var(--mm-box-px, 0);
         color: inherit;
         font-size: var(--mm-bar-size, 14px);
         font-weight: var(--mm-bar-weight, 600);
         line-height: 1;
         white-space: nowrap;
         text-decoration: none;
+    }
+
+    .mm--bar > .mm__bar > .mm__item > .mm__link--above {
+        --mm-icon: 30px;
+        display: grid;
+        grid: auto auto / auto-flow;
+        place-content: center;
+        justify-items: center;
+        gap: 5px 0;
+    }
+
+    .mm--bar > .mm__bar > .mm__item > .mm__link--above:has(> .mm__pic) {
+        padding-block: var(--mm-box-py, 6px);
+    }
+
+    .mm--bar > .mm__bar > .mm__item > .mm__link--above > .mm__badge,
+    .mm--bar > .mm__bar > .mm__item > .mm__link--above::after {
+        grid-row: 1 / 3;
     }
 
     .mm--bar.mm--caps > .mm__bar > .mm__item > .mm__link {
@@ -136,40 +211,66 @@
         justify-content: center;
         width: 22px;
         height: 24px;
+        margin-inline-end: -4px;
     }
 
     .mm--bar > .mm__bar > .mm__item > .mm__link--toggle::after {
-        content: "\25BE";
-        margin-left: 6px;
+        content: "";
+        flex: none;
+        width: 6px;
+        height: 6px;
+        margin-inline: 10px 4px;
     }
 }
 
 @media (--mm-drawer) {
-    .mm--bar:has(> .mm__burger):not([data-mm-drawer="open"], :focus-within) > .mm__bar {
+    .mm--bar:is(:has(> .mm__burger):not([data-mm-drawer="open"]), :has(.mm__open)) > .mm__bar,
+    .mm--bar:has(.mm__open) > .mm__burger,
+    .mm--bar:not([data-mm-ready]) .mm__panel[data-mm-empty]::before {
         display: none;
     }
 
+    .mm--bar .mm__open,
+    .mm--bar:has(.mm__open[open]) > .mm__bar,
+    .mm--bar:has(.mm__open[open]) .mm__panel {
+        display: block;
+    }
+
     .mm--bar .mm__item {
-        display: flex;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
         align-items: center;
     }
 
     .mm--bar .mm__item > .mm__link {
-        flex: 1;
+        grid-area: 1 / 1;
         display: flex;
+        flex-direction: row;
         align-items: center;
+        justify-content: flex-start;
+        gap: 8px;
+        box-sizing: border-box;
         min-height: var(--mm-row-height);
-        padding: 0 var(--mm-gutter);
+        padding-block: 6px;
+        padding-inline: var(--mm-gutter) calc(var(--mm-gutter) - 6px);
         font-size: 16px;
     }
 
     .mm--bar .mm__item > .mm__toggle {
-        width: var(--mm-row-height);
-        height: var(--mm-row-height);
+        grid-area: 1 / 1;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        align-self: stretch;
+        width: 100%;
+        padding-inline-end: calc(var(--mm-gutter) - 6px);
+    }
+
+    .mm--bar:not([data-mm-ready]) .mm__item > .mm__toggle {
+        visibility: hidden;
     }
 
     .mm--bar .mm__item > .mm__panel {
-        flex: 0 0 100%;
+        grid-area: 2 / 1;
     }
 }

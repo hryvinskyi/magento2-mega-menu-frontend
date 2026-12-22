@@ -74,7 +74,7 @@ class SubmenusWhenNeededTest extends TestCase
         DataFixture(ProductFixture::class, ['name' => 'Needed tote', 'category_ids' => ['$bags.id$']], as: 'tote'),
         DataFixture(CmsBlockFixture::class, ['identifier' => 'mm-needed-help'], as: 'help'),
     ]
-    public function testAPageHoldsTheLinksOfTheBarEmptyPanelsAndTheAddressOfTheSubmenusAndReadsNothingTheyNeed(): void
+    public function testAPageHoldsTheLinksOfTheBarTheHeadsOfThePanelsAndTheAddressOfTheSubmenusAndReadsNothingTheyNeed(): void
     {
         Shop::ready([Shop::id('bags')], [Shop::id('tote')]);
         $bags = Menus::toCategory(Shop::id('bags'));
@@ -97,11 +97,18 @@ class SubmenusWhenNeededTest extends TestCase
         [$html, $queries] = $this->printed($this->menuBlock());
         $nav = PrintedNav::of($html);
         $submenus = $nav->config()['submenus'] ?? null;
+        $path = static fn (\DOMElement $link): string => (string)preg_replace(
+            '#^/index\.php#',
+            '',
+            (string)parse_url($link->getAttribute('href'), PHP_URL_PATH)
+        );
 
         self::assertSame(
             [
                 'the links of the bar' => ['/mm-needed-bags', '/mm-needed-sale', '/mm-needed-new'],
-                'panels that hold something' => [],
+                'panels that hold something besides their head' => [],
+                'where the head of a panel leads' => ['/mm-needed-bags', '/mm-needed-sale'],
+                'ways back in the heads' => 2,
                 'panels marked as empty' => 2,
                 'an address of a submenu\'s link in the page' => false,
                 'the config names an address and a key' => [true, true],
@@ -110,19 +117,20 @@ class SubmenusWhenNeededTest extends TestCase
             ],
             [
                 'the links of the bar' => array_map(
-                    static fn (\DOMElement $link): string => (string)preg_replace(
-                        '#^/index\.php#',
-                        '',
-                        (string)parse_url($link->getAttribute('href'), PHP_URL_PATH)
-                    ),
+                    $path,
                     $nav->all('./ul/li/a[' . PrintedNav::hasClass('mm__link') . ']')
                 ),
-                'panels that hold something' => array_values(array_filter(array_map(
-                    static fn (\DOMElement $panel): string => trim($panel->textContent) === ''
-                        ? ''
-                        : $panel->getAttribute('id'),
-                    $nav->all('.//*[@data-mm-panel]')
-                ))),
+                'panels that hold something besides their head' => array_map(
+                    static fn (\DOMElement $panel): string => $panel->getAttribute('id'),
+                    $nav->all('.//*[@data-mm-panel][*[not(' . PrintedNav::hasClass('mm__head') . ')]]')
+                ),
+                'where the head of a panel leads' => array_map(
+                    $path,
+                    $nav->all('.//*[@data-mm-panel]/div[' . PrintedNav::hasClass('mm__head') . ']/a')
+                ),
+                'ways back in the heads' => count(
+                    $nav->all('.//*[@data-mm-panel]//button[' . PrintedNav::hasClass('mm__back') . ']')
+                ),
                 'panels marked as empty' => count($nav->all('.//*[@data-mm-panel][@data-mm-empty]')),
                 'an address of a submenu\'s link in the page' =>
                     str_contains($html, '/mm-needed-care') || str_contains($html, '/mm-needed-shoes'),

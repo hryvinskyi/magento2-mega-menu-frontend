@@ -10,8 +10,10 @@ use Hryvinskyi\MegaMenuFrontend\ViewModel\MenuEntries;
 use Magento\Framework\Escaper;
 
 /**
- * The head every panel starts with: "Back" to the screen before it in the drawer, and "All …", the link to the
- * entry's own target, when the entry has one
+ * The head every panel starts with: in the drawer a line with "Back" to the screen before it, the entry's title and the
+ * control that closes the drawer, then the link to the entry's own target, when the entry has one: "All …" of a
+ * category, the entry's title for anything else. The link names what it leads to in `data-mm-target`, as the entry's
+ * own link does: where the entry's title is a control, it is the only link to that target.
  *
  * @var MenuEntries $view
  * @var WrittenEntryInterface $entry
@@ -20,11 +22,23 @@ use Magento\Framework\Escaper;
 
 $link = $entry->getLink();
 ?>
-<div class="mm__head">
-    <button type="button" class="mm__back"><?= $escaper->escapeHtml(__('Back')) ?></button>
+<div class="mm__head" data-mm-panel-hash="<?= $escaper->escapeHtmlAttr($view->getPanelHash()) ?>">
+    <div class="mm__level">
+        <button type="button" class="mm__back">
+            <span class="mm__sr"><?= $escaper->escapeHtml(__('Back')) ?></span>
+        </button>
+        <span class="mm__level-title"><?= $escaper->escapeHtml($entry->getTitle()) ?></span>
+        <button type="button" class="mm__close">
+            <span class="mm__sr"><?= $escaper->escapeHtml(__('Close the menu')) ?></span>
+        </button>
+    </div>
     <?php if ($link !== null): ?>
         <a class="mm__all mm__all--self"
            href="<?= $escaper->escapeUrl($link->getUrl()) ?>"
+           data-mm-link="<?= $escaper->escapeHtmlAttr($entry->getKey()) ?>"
+            <?php if ($link->getTarget() !== ''): ?>
+                data-mm-target="<?= $escaper->escapeHtmlAttr($link->getTarget()) ?>"
+            <?php endif; ?>
             <?php if ($link->isExternal()): ?>
                 rel="external noopener"
             <?php endif; ?>

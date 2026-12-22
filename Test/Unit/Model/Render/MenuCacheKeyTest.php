@@ -9,10 +9,10 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuFrontend\Test\Unit\Model\Render;
 
-use Hryvinskyi\MegaMenuApi\Api\Data\Visit\VariantInterface;
-use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuLoadingInterface;
 use Hryvinskyi\MegaMenuApi\Api\Config\MenuScriptInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Visit\VariantInterface;
+use Hryvinskyi\MegaMenuApi\Api\Data\Written\WrittenHeadInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ScriptAdapterInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ScriptAdaptersInterface;
 use Hryvinskyi\MegaMenuApi\Api\Storefront\ThemeFamiliesInterface;
@@ -21,6 +21,7 @@ use Hryvinskyi\MegaMenuFrontend\Api\BlockRendererInterface;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\BlockRenderers;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\MenuCacheKey;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PictureLoading;
+use Hryvinskyi\MegaMenuFrontend\Model\Render\PrintedCmsBlocks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -119,17 +120,35 @@ class MenuCacheKeyTest extends TestCase
         self::assertNotSame($this->keyOf($guest), $this->keyOf($customer));
     }
 
+    public function testACopyPrintedInsideACmsBlockIsKeptApartFromTheMenusOtherCopies(): void
+    {
+        $printed = new PrintedCmsBlocks();
+        $menu = new KeyScenario();
+        $before = $this->keyOf($menu, $printed);
+        $inside = null;
+
+        $printed->once('help', 1, function () use ($menu, $printed, &$inside): string {
+            $inside = $this->keyOf($menu, $printed);
+
+            return '';
+        });
+
+        self::assertNotSame($before, $inside);
+        self::assertSame($before, $this->keyOf($menu, $printed));
+    }
+
     /**
      * @return list<string>
      */
-    private function keyOf(KeyScenario $s): array
+    private function keyOf(KeyScenario $s, PrintedCmsBlocks $printed = new PrintedCmsBlocks()): array
     {
         $key = new MenuCacheKey(
             $this->script($s),
             $this->adapters($s),
             $this->families($s),
             new BlockRenderers($this->renderers($s)),
-            new PictureLoading($this->loading($s))
+            new PictureLoading($this->loading($s)),
+            $printed
         );
 
         return $key->of(

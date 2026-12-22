@@ -1,0 +1,107 @@
+/*
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+/*
+ * The bottom bar, below the breakpoint the menu's bar starts at: a row of links fixed to the foot of the screen, clear
+ * of the device's home indicator. Part of the full stylesheet. From the breakpoint up it is not shown (the critical
+ * style leaves it out).
+ *
+ * It lies over the page and under the windows a theme opens over it. The page keeps room for it at its foot, and the
+ * open drawer ends above it, both by `--mm-bottom-room`, which the page's body carries while the bar is shown.
+ */
+:where(.mm__bottom) {
+    --mm-bottom-z: 800;
+}
+
+@media (--mm-drawer) {
+    body:has(.mm__bottom.mm--bar) {
+        --mm-bottom-room: calc(62px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .mm.mm__bottom.mm--bar {
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+        position: fixed;
+        inset: auto 0 0;
+        z-index: var(--mm-bottom-z);
+        box-sizing: border-box;
+        height: calc(62px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid var(--mm-line);
+        background: var(--mm-panel-bg);
+        color: var(--mm-ink);
+    }
+
+    .mm--bar .mm__bottom-link {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        position: relative;
+        min-width: 0;
+        color: var(--mm-soft);
+        font-size: 10.5px;
+        font-weight: 500;
+        line-height: 1.4;
+        text-align: center;
+    }
+
+    .mm--bar .mm__bottom-link:focus-visible {
+        outline-offset: -3px;
+    }
+
+    .mm--bar .mm__bottom-icon {
+        display: flex;
+        padding: 1px;
+    }
+
+    .mm--bar .mm__bottom-icon .mm__icon {
+        width: 21px;
+        height: 21px;
+    }
+
+    .mm--bar .mm__bottom-icon--chosen {
+        display: none;
+    }
+
+    /* The chosen link: the drawer's button while the drawer is open, and otherwise the page being viewed */
+    .mm--bar .mm__bottom-link[aria-expanded="true"],
+    .mm--bar:not(:has(.mm__bottom-link[aria-expanded="true"])) .mm__bottom-link[aria-current="page"] {
+        color: var(--mm-ink);
+
+        > .mm__bottom-icon {
+            display: none;
+        }
+
+        > .mm__bottom-icon--chosen {
+            display: flex;
+        }
+    }
+
+    .mm--bar .mm__bottom-count {
+        position: absolute;
+        top: 7px;
+        inset-inline-start: calc(50% + 6px);
+        box-sizing: border-box;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 8px;
+        background: var(--mm-hl);
+        color: var(--mm-hl-ink);
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 16px;
+    }
+
+    /* With no script nothing opens the drawer; the menu opens where it stands */
+    body:has(.mm__open) .mm--bar [data-mm-drawer-toggle] {
+        display: none;
+    }
+}

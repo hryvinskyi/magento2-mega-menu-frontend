@@ -11,8 +11,8 @@
     <router id="standard">
         <!--
             The addresses of this module that are not pages of the shop: the submenus a page's script asks
-            for when they are loaded when first needed, and the render of a menu's draft a screen that edits it
-            shows
+            for when they are loaded when first needed, a menu's own stylesheet its pages link, and the render of
+            a menu's draft a screen that edits it shows
         -->
         <route id="mega_menu" frontName="mega_menu">
             <module name="Hryvinskyi_MegaMenuFrontend"/>

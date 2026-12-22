@@ -72,6 +72,7 @@ for (const styles of STYLES) {
         '--breakpoints', styles.breakpoints,
         '--out', join(outDir, styles.dir),
         ...styles.addCritical.flatMap((file) => ['--add-critical', join(WORKSPACE, file)]),
+        ...styles.addFull.flatMap((file) => ['--add-full', join(WORKSPACE, file)]),
     ], { stdio: 'inherit' });
 }
 process.stdout.write(`Built ${OUTPUTS.length} script(s) and ${STYLES.length} set(s) of style sheets into ${outDir}\n`);

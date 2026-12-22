@@ -10,16 +10,25 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Test\Unit\Model\Render;
 
 use Hryvinskyi\Clock\Api\UtcClockInterface;
+use Hryvinskyi\MegaMenu\Model\Visit\PreviewVisit;
+use Hryvinskyi\MegaMenuApi\Api\Data\Preview\PreviewVisitInterface;
+use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidPreviewVisitException;
+use Hryvinskyi\MegaMenuApi\Api\PageTypesInterface;
+use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAddress;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\UrlInterface;
+use Magento\Store\Api\Data\StoreInterface;
+use Magento\Store\Model\StoreManagerInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * The address a draft is previewed at: only an address this installation signed, whose life is not over and whose
- * store view is the one being answered, names a menu at all
+ * store view is the one being answered, names a menu at all — and the visit it is rendered as, when it names one
+ *
+ * @phpstan-type VisitFacts array{group: int, day: string, page: string, cat: int|null, cms: string|null}
  */
 class PreviewAddressTest extends TestCase
 {
@@ -57,13 +66,55 @@ class PreviewAddressTest extends TestCase
     private const STORE = 3;
     private const ORIGIN = 'https://admin.shop.test:8443';
 
+    /**
+     * The page types the shop registers, as the registry lists them
+     */
+    private const PAGE_TYPES = ['home' => 'Home page', 'category' => 'Category page', 'cms' => 'CMS page'];
+
+    /**
+     * A visit with every fact an address can carry: Wholesale, a day, a category page, a category and a CMS page
+     */
+    private const VISIT = [
+        'group' => 2,
+        'day' => '2026-12-24',
+        'page' => 'category',
+        'cat' => 20,
+        'cms' => 'about-us/team',
+    ];
+
     public function testWhatTheEditorWritesIntoTheAddressTheRouteReadsBack(): void
     {
         $address = $this->address();
 
         $written = $this->requestOf($address->urlOf(self::MENU, self::STORE, self::ORIGIN));
 
-        self::assertSame([self::MENU, self::ORIGIN], $address->askedOf($written, self::STORE));
+        self::assertSame([self::MENU, self::ORIGIN, null], $this->read($address->askedOf($written, self::STORE)));
+    }
+
+    /**
+     * @return array<string, array{VisitFacts}>
+     */
+    public static function visits(): array
+    {
+        return [
+            'a visit with every fact' => [self::VISIT],
+            'a visit of no particular page, with no category and no CMS page' => [
+                ['group' => 0, 'day' => '2027-01-01', 'page' => '', 'cat' => null, 'cms' => null],
+            ],
+        ];
+    }
+
+    /**
+     * @param VisitFacts $visit
+     */
+    #[DataProvider('visits')]
+    public function testTheVisitTheEditorWritesIntoTheAddressIsTheVisitTheRouteReadsBack(array $visit): void
+    {
+        $address = $this->address();
+
+        $written = $this->requestOf($address->urlOf(self::MENU, self::STORE, self::ORIGIN, $this->visit($visit)));
+
+        self::assertSame([self::MENU, self::ORIGIN, $visit], $this->read($address->askedOf($written, self::STORE)));
     }
 
     /**
@@ -79,6 +130,11 @@ class PreviewAddressTest extends TestCase
             'the store view changed after it was signed' => ['store', '4', 4],
             'the editor\'s origin changed after it was signed' => ['origin', 'https://evil.test', self::STORE],
             'the end of its life changed after it was signed' => ['until', '1900000000', self::STORE],
+            'the customer group changed after it was signed' => ['group', '1', self::STORE],
+            'the day changed after it was signed' => ['day', '2026-12-25', self::STORE],
+            'the page type changed after it was signed' => ['page', 'cms', self::STORE],
+            'the category changed after it was signed' => ['cat', '21', self::STORE],
+            'the CMS page changed after it was signed' => ['cms', 'contact', self::STORE],
             'a fact given as a list rather than a text' => ['origin', self::AS_A_LIST, self::STORE],
             'no signature at all' => [self::SIGNATURE, null, self::STORE],
             'a signature cut short' => [self::SIGNATURE, self::CUT_SHORT, self::STORE],
@@ -93,7 +149,7 @@ class PreviewAddressTest extends TestCase
         int $storeId
     ): void {
         $address = $this->address();
-        $query = $this->queryOf($address->urlOf(self::MENU, self::STORE, self::ORIGIN));
+        $query = $this->queryOf($address->urlOf(self::MENU, self::STORE, self::ORIGIN, $this->visit(self::VISIT)));
 
         $forged = $this->requestWith($this->changed($query, $field, $value));
 
@@ -101,18 +157,18 @@ class PreviewAddressTest extends TestCase
     }
 
     /**
-     * @return array<string, array{int, array{int, string}|null}>
+     * @return array<string, array{int, array{int, string, null}|null}>
      */
     public static function lifetimes(): array
     {
         return [
-            'the last instant of its life' => [self::LIFETIME, [self::MENU, self::ORIGIN]],
+            'the last instant of its life' => [self::LIFETIME, [self::MENU, self::ORIGIN, null]],
             'the instant after its life' => [self::LIFETIME + 1, null],
         ];
     }
 
     /**
-     * @param array{int, string}|null $read
+     * @param array{int, string, null}|null $read
      */
     #[DataProvider('lifetimes')]
     public function testAnAddressIsReadUntilTheEndOfItsLifeAndNoLonger(int $secondsLater, ?array $read): void
@@ -123,7 +179,7 @@ class PreviewAddressTest extends TestCase
 
         $asked = $this->address(self::KEY, self::WRITTEN_AT + $secondsLater)->askedOf($written, self::STORE);
 
-        self::assertSame($read, $asked);
+        self::assertSame($read, $this->read($asked));
     }
 
     public function testAnAddressNamesNothingForAStoreViewOtherThanItsOwn(): void
@@ -157,6 +213,125 @@ class PreviewAddressTest extends TestCase
     }
 
     /**
+     * @return array<string, array{VisitFacts, string}>
+     */
+    public static function visitsNoAddressCarries(): array
+    {
+        return [
+            'a day the calendar does not have' => [['day' => '2026-02-30'] + self::VISIT, 'date'],
+            'a page type the registry does not list' => [['page' => 'nope'] + self::VISIT, 'pageType'],
+            'a category that is no id' => [['cat' => 0] + self::VISIT, 'categoryId'],
+            'a CMS page identifier with a character no identifier holds' => [
+                ['cms' => 'about us'] + self::VISIT,
+                'cmsPage',
+            ],
+            'a customer group that is no group' => [['group' => -1] + self::VISIT, 'customerGroupId'],
+        ];
+    }
+
+    /**
+     * @param VisitFacts $visit
+     */
+    #[DataProvider('visitsNoAddressCarries')]
+    public function testAnAddressIsNotWrittenForAVisitNoPageViewCouldBe(array $visit, string $fact): void
+    {
+        try {
+            $this->address()->urlOf(self::MENU, self::STORE, self::ORIGIN, $this->visit($visit));
+            self::fail('The address was written');
+        } catch (InvalidPreviewVisitException $refused) {
+            self::assertSame($fact, $refused->getFact());
+        }
+    }
+
+    public function testAnAddressNamesNothingOnceItsPageTypeIsListedNoLonger(): void
+    {
+        $written = $this->requestOf(
+            $this->address()->urlOf(self::MENU, self::STORE, self::ORIGIN, $this->visit(self::VISIT))
+        );
+
+        $asked = $this->address(self::KEY, self::WRITTEN_AT, ['home' => 'Home page'])->askedOf($written, self::STORE);
+
+        self::assertNull($asked);
+    }
+
+    public function testTheMenuAloneIsAddressedWithTheSignedFactsOfThePageAndTheEndOfTheirLife(): void
+    {
+        $page = $this->address()->urlOf(self::MENU, self::STORE, self::ORIGIN, $this->visit(self::VISIT));
+        $later = $this->address(self::KEY, self::WRITTEN_AT + self::LIFETIME - 1);
+
+        $fragment = (string)$later->fragmentOf($this->requestOf($page), self::STORE);
+
+        self::assertSame(
+            [
+                'route' => 'mega_menu/preview/fragment',
+                'facts' => $this->queryOf($page),
+                'read back' => [self::MENU, self::ORIGIN, self::VISIT],
+            ],
+            [
+                'route' => trim((string)parse_url($fragment, PHP_URL_PATH), '/'),
+                'facts' => $this->queryOf($fragment),
+                'read back' => $this->read($later->askedOf($this->requestOf($fragment), self::STORE)),
+            ]
+        );
+    }
+
+    public function testAPageThisInstallationDidNotSignAddressesNoMenuAlone(): void
+    {
+        $address = $this->address();
+        $query = $this->queryOf($address->urlOf(self::MENU, self::STORE, self::ORIGIN));
+
+        self::assertNull($address->fragmentOf($this->requestWith(['menu' => '8'] + $query), self::STORE));
+    }
+
+    /**
+     * @return array<string, array{mixed, string|null}>
+     */
+    public static function draftsAskedFor(): array
+    {
+        return [
+            'a token' => [str_repeat('ab', 32), str_repeat('ab', 32)],
+            'a token given as a list' => [[str_repeat('ab', 32)], null],
+        ];
+    }
+
+    #[DataProvider('draftsAskedFor')]
+    public function testTheDraftAnAddressAsksForIsTheTextItCarriesAsItsToken(mixed $given, ?string $asked): void
+    {
+        self::assertSame($asked, $this->address()->draftOf($this->requestWith(['draft' => $given])));
+    }
+
+    /**
+     * What an address names, with the visit as the facts it holds
+     *
+     * @param array{int, string, PreviewVisitInterface|null}|null $asked
+     * @return array{int, string, VisitFacts|null}|null
+     */
+    private function read(?array $asked): ?array
+    {
+        if ($asked === null) {
+            return null;
+        }
+        [$menu, $origin, $visit] = $asked;
+
+        return [$menu, $origin, $visit === null ? null : [
+            'group' => $visit->getCustomerGroupId(),
+            'day' => $visit->getDate(),
+            'page' => $visit->getPageType(),
+            'cat' => $visit->getCategoryId(),
+            'cms' => $visit->getCmsPage(),
+        ]];
+    }
+
+    /**
+     * @param VisitFacts $facts
+     */
+    private function visit(array $facts): PreviewVisitInterface
+    {
+        return (new PreviewVisit())
+            ->withVisit($facts['group'], $facts['day'], $facts['page'], $facts['cat'], $facts['cms']);
+    }
+
+    /**
      * The query of a signed address with one field changed
      *
      * @param array<string, mixed> $query
@@ -184,8 +359,14 @@ class PreviewAddressTest extends TestCase
         return $query;
     }
 
-    private function address(string $key = self::KEY, int $now = self::WRITTEN_AT): PreviewAddress
-    {
+    /**
+     * @param array<string, string> $pageTypes The page types the registry lists, code → name
+     */
+    private function address(
+        string $key = self::KEY,
+        int $now = self::WRITTEN_AT,
+        array $pageTypes = self::PAGE_TYPES
+    ): PreviewAddress {
         $urls = $this->createStub(UrlInterface::class);
         $urls->method('getUrl')->willReturnCallback(
             static function (?string $route = null, ?array $parameters = null): string {
@@ -202,7 +383,17 @@ class PreviewAddressTest extends TestCase
             'now' => new \DateTimeImmutable('@' . $now),
         ]);
 
-        return new PreviewAddress($urls, $encryptor, $clock, self::LIFETIME);
+        $types = $this->createConfiguredStub(PageTypesInterface::class, ['all' => $pageTypes]);
+        $visits = $this->createStub(PreviewVisitFactoryInterface::class);
+        $visits->method('create')->willReturnCallback(
+            static fn (int $group, string $day, string $page, ?int $category, ?string $cmsPage): PreviewVisitInterface
+                => (new PreviewVisit())->withVisit($group, $day, $page, $category, $cmsPage)
+        );
+
+        $stores = $this->createStub(StoreManagerInterface::class);
+        $stores->method('getStore')->willReturn($this->createStub(StoreInterface::class));
+
+        return new PreviewAddress($urls, $encryptor, $clock, $types, $visits, $stores, self::LIFETIME);
     }
 
     /**

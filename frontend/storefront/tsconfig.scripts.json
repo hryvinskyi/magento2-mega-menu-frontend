@@ -12,6 +12,7 @@
         "scripts/build.mjs",
         "scripts/check.mjs",
         "scripts/verify-build.mjs",
+        "tools/sources.mjs",
         "tools/style-sheets.mjs",
         "tools/build-styles.mjs"
     ],

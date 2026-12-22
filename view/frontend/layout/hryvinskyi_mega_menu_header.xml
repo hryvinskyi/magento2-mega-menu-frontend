@@ -9,6 +9,12 @@
 <!--
 The header's menu in place of the theme's own. The theme's menu block is removed from the layout, not hidden: the
 page cache asks every block of the layout for its cache tags, and that block loads the whole category tree to answer.
+
+The foot of the drawer follows the menu in the same place. It is a block of the page and not of the menu: it says
+whether the visitor has signed in, and a page is kept apart for each such answer while the menu is not.
+
+The bottom bar is printed at the end of the page, outside the header, by a menu block of its own: it lies over the
+page, and the layers of a theme's header would put it under it. A page without a footer has no bottom bar.
 -->
 <page xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
       xsi:noNamespaceSchemaLocation="urn:magento:framework:View/Layout/etc/page_configuration.xsd">
@@ -16,7 +22,21 @@ page cache asks every block of the layout for its cache tags, and that block loa
         <referenceBlock name="catalog.topnav" remove="true"/>
         <referenceBlock name="store.menu">
             <block class="Hryvinskyi\MegaMenuFrontend\Block\Menu" name="hryvinskyi.mega_menu.header" before="-"/>
+            <block class="Magento\Framework\View\Element\Template"
+                   name="hryvinskyi.mega_menu.drawer_foot"
+                   template="Hryvinskyi_MegaMenuFrontend::drawer-foot.phtml"
+                   after="hryvinskyi.mega_menu.header">
+                <arguments>
+                    <argument name="view_model" xsi:type="object">Hryvinskyi\MegaMenuFrontend\ViewModel\DrawerFoot</argument>
+                </arguments>
+            </block>
         </referenceBlock>
+        <referenceContainer name="footer-container">
+            <block class="Hryvinskyi\MegaMenuFrontend\Block\Menu"
+                   name="hryvinskyi.mega_menu.bottom_bar"
+                   template="Hryvinskyi_MegaMenuFrontend::bottom-bar.phtml"
+                   after="-"/>
+        </referenceContainer>
         <!-- The menu's full stylesheet where it holds back no paint: after everything the page shows -->
         <referenceContainer name="before.body.end">
             <block class="Hryvinskyi\MegaMenuFrontend\Block\Stylesheet" name="hryvinskyi.mega_menu.stylesheet"/>

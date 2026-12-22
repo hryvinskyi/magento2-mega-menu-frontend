@@ -12,23 +12,38 @@
     ],
     "require": {
         "php": "~8.1.0||~8.2.0||~8.3.0||~8.4.0||~8.5.0",
+        "ext-intl": "*",
+        "ext-mbstring": "*",
         "hryvinskyi/magento2-clock": "^1.0",
+        "hryvinskyi/magento2-icons": "^1.0",
         "hryvinskyi/magento2-mega-menu": "^1.0",
         "hryvinskyi/magento2-mega-menu-api": "^1.0",
         "hryvinskyi/magento2-theme-assets": "^1.0.1",
         "magento/framework": "*",
         "magento/module-catalog": "*",
         "magento/module-catalog-inventory": "*",
+        "magento/module-catalog-search": "*",
+        "magento/module-checkout": "*",
         "magento/module-cms": "*",
+        "magento/module-cookie": "*",
         "magento/module-customer": "*",
+        "magento/module-deploy": "*",
+        "magento/module-developer": "*",
+        "magento/module-directory": "*",
+        "magento/module-eav": "*",
         "magento/module-store": "*",
         "magento/module-theme": "*",
-        "magento/module-widget": "*"
+        "magento/module-widget": "*",
+        "psr/log": "^1.1 || ^2.0 || ^3.0"
     },
     "require-dev": {
         "hryvinskyi/magento2-category-availability": "^1.0",
+        "magento/module-catalog-rule": "*",
         "magento/module-page-cache": "*",
         "symfony/css-selector": "^6.4 || ^7.0"
+    },
+    "suggest": {
+        "hryvinskyi/magento2-mega-menu-hyva": "The menu on Hyvä themes: the Hyvä theme family, an Alpine.js adapter and its place in the Hyvä header"
     },
     "autoload": {
         "files": [

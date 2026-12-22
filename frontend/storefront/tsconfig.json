@@ -26,7 +26,14 @@
         "forceConsistentCasingInFileNames": true,
         "types": [
             "node"
-        ]
+        ],
+        "paths": {
+            "Hryvinskyi_MegaMenuApi/preview-protocol": [
+                "../../../MegaMenuApi/frontend/preview-protocol/src/protocol.ts",
+                "../../../magento2-mega-menu-api/frontend/preview-protocol/src/protocol.ts",
+                "../../../../../../vendor/hryvinskyi/magento2-mega-menu-api/frontend/preview-protocol/src/protocol.ts"
+            ]
+        }
     },
     "include": [
         "src",

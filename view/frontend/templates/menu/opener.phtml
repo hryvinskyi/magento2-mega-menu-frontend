@@ -1,0 +1,17 @@
+<?php
+/**
+ * Copyright (c) 2026. Volodymyr Hryvinskyi. All rights reserved.
+ * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
+ * GitHub: https://github.com/hryvinskyi
+ */
+
+use Magento\Framework\Escaper;
+
+/**
+ * What opens the menu on a phone where no script does: the platform's own disclosure, before the bar, which the styles
+ * show while it is open
+ *
+ * @var Escaper $escaper
+ */
+?>
+<details class="mm__open"><summary><?= $escaper->escapeHtml(__('Menu')) ?></summary></details>

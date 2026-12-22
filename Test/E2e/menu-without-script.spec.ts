@@ -6,6 +6,9 @@ import { SETTING } from './sample-shop';
 
 onTheSampleShop();
 
+/** The tests that only a phone-sized screen runs: below the width at which the menu becomes a bar. */
+const PHONE = [MUTATING_TAG, '@mobile-only'];
+
 /**
  * Hovering an item shows its submenu and moving away hides it again. The focus anywhere inside an item shows its
  * submenu — on the item's link, on its button, and on a link of the submenu Tab moves to next — and the focus moving
@@ -32,6 +35,20 @@ async function expectSubmenusFollowPointerAndFocus(menu: MenuPage): Promise<void
     await expect(menu.panel('i_tops'), 'and hides the submenu it left').toBeHidden();
 }
 
+/** Below the width of the bar the list is closed until the visitor opens it, and then nothing of it is folded. */
+async function expectThePlainOpenerShowsEveryLink(menu: MenuPage): Promise<void> {
+    await expect(menu.link('i_shop'), 'the list is closed at first').toBeHidden();
+    const opener = await menu.box(menu.nav().locator('.mm__open summary'));
+    await menu.page.mouse.click(opener.x + opener.width / 2, opener.y + opener.height / 2);
+
+    await expect(menu.link('i_shop'), 'the opener shows the list').toBeVisible();
+    await expect(menu.panel('i_shop').locator('a.mm__all'), 'with the links of a panel').toBeVisible();
+    await expect(
+        menu.panel('i_tops').locator('a.mm__link', { hasText: 'Jackets' }),
+        'and the links of a dropdown',
+    ).toBeVisible();
+}
+
 test.describe('a browser that runs no script', () => {
     test.use({ javaScriptEnabled: false });
 
@@ -42,6 +59,16 @@ test.describe('a browser that runs no script', () => {
             await menu.open(LINKED_CATEGORY);
 
             await expectSubmenusFollowPointerAndFocus(menu);
+        },
+    );
+
+    test(
+        'on a phone reaches every link of the menu through the plain opener',
+        { tag: PHONE },
+        async ({ menu }) => {
+            await menu.open(LINKED_CATEGORY);
+
+            await expectThePlainOpenerShowsEveryLink(menu);
         },
     );
 });
@@ -56,5 +83,17 @@ test(
 
         await expect(menu.nav(), 'no script started the menu').not.toHaveAttribute('data-mm-ready');
         await expectSubmenusFollowPointerAndFocus(menu);
+    },
+);
+
+test(
+    'on a phone, with "Open and Close With" set to None, every link of the menu is reached through the plain opener',
+    { tag: PHONE },
+    async ({ menu, settings }) => {
+        await settings.set(SETTING.openAndCloseWith, 'none');
+        await menu.open(LINKED_CATEGORY);
+        await menu.settle();
+
+        await expectThePlainOpenerShowsEveryLink(menu);
     },
 );
