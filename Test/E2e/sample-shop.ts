@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { runInShop, shellWord } from './shop-shell';
+import { freeing, givingBack, headersIn, shopHeaders } from './shop-headers';
+import type { ShopHeaders } from './shop-headers';
+import { CLEAN_CACHES, READ_SETTINGS_AGAIN, php, runInShop, shellWord } from './shop-shell';
 
 /** The identifier of the sample menu that slides a submenu to a screen of its own on a phone. */
 export const SAMPLE_MENU = 'browser-sample';
@@ -35,6 +37,8 @@ interface Changes {
     /** The value each changed setting had before, `null` where the shop held none of its own. */
     settings: Record<string, string | null>;
     customers: string[];
+    /** The menus the shop's headers showed before the run, which it gives back. */
+    headers: ShopHeaders;
 }
 
 const CHANGES_FILE = path.join(os.tmpdir(), 'magento-mega-menu-browser-sample.json');
@@ -44,24 +48,6 @@ const EMAIL = /^[a-z0-9.-]+@example\.com$/;
 const LOCK_WAIT_MS = 600_000;
 
 const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
-
-/** A PHP script run by the shop's PHP with the application started in the admin area. */
-function php(body: string): string {
-    return [
-        'script=$(mktemp)',
-        "cat > \"$script\" <<'MEGA_MENU_PHP'",
-        '<?php',
-        "require 'app/bootstrap.php';",
-        '$objects = \\Magento\\Framework\\App\\Bootstrap::create(BP, $_SERVER)->getObjectManager();',
-        '$objects->get(\\Magento\\Framework\\App\\State::class)->setAreaCode(\'adminhtml\');',
-        body,
-        'MEGA_MENU_PHP',
-        'php "$script" < /dev/null',
-        'rm -f "$script"',
-    ].join('\n');
-}
-
-const CLEAN_CACHES = 'bin/magento cache:clean config block_html full_page < /dev/null > /dev/null';
 
 function isAlive(pid: number): boolean {
     try {
@@ -104,7 +90,7 @@ function readChanges(): Changes | null {
         }
     }
 
-    return { pid: parsed.pid, settings, customers };
+    return { pid: parsed.pid, settings, customers, headers: headersIn('headers' in parsed ? parsed.headers : undefined) };
 }
 
 /**
@@ -127,10 +113,15 @@ export class SampleShop {
         this.fixtures = fixtures;
     }
 
-    /** Waits until no other run holds the shop, then puts the sample menu in place. */
+    /** Waits until no other run holds the shop, then puts the sample menu in place of the menus the headers show. */
     async open(): Promise<void> {
         await this.lock();
         await this.removeSample();
+        const changes = this.held();
+
+        changes.headers = await shopHeaders(this.magentoRoot);
+        this.save();
+        await runInShop(this.magentoRoot, freeing(changes.headers));
         await this.seed();
     }
 
@@ -162,6 +153,7 @@ export class SampleShop {
         }
         await runInShop(this.magentoRoot, [
             `bin/magento config:set ${shellWord(name)} ${shellWord(value)} < /dev/null > /dev/null`,
+            php(READ_SETTINGS_AGAIN),
             CLEAN_CACHES,
         ].join('\n'));
     }
@@ -222,7 +214,7 @@ export class SampleShop {
 
     private async lock(): Promise<void> {
         const until = Date.now() + LOCK_WAIT_MS;
-        const mine: Changes = { pid: process.pid, settings: {}, customers: [] };
+        const mine: Changes = { pid: process.pid, settings: {}, customers: [], headers: {} };
 
         for (;;) {
             try {
@@ -267,6 +259,7 @@ export class SampleShop {
             ].join('\n')),
         ].join('\n'));
         await this.removeSample();
+        await runInShop(this.magentoRoot, [givingBack(changes.headers), CLEAN_CACHES].join('\n'));
     }
 
     /** The script that gives each setting the value it had: its own value again, or none of its own. */
@@ -278,6 +271,7 @@ export class SampleShop {
         return lines.length === 0 ? '' : php([
             '$writer = $objects->get(\\Magento\\Framework\\App\\Config\\Storage\\WriterInterface::class);',
             ...lines,
+            READ_SETTINGS_AGAIN,
         ].join('\n'));
     }
 

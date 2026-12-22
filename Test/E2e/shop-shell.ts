@@ -55,3 +55,28 @@ export async function runInShop(magentoRoot: string, script: string): Promise<st
 export function shellWord(text: string): string {
     return `'${text.replace(/'/g, `'\\''`)}'`;
 }
+
+/** A PHP script run by the shop's PHP with the application started in the admin area; `body` sees `$objects`. */
+export function php(body: string): string {
+    return [
+        'script=$(mktemp)',
+        "cat > \"$script\" <<'MEGA_MENU_PHP'",
+        '<?php',
+        "require 'app/bootstrap.php';",
+        '$objects = \\Magento\\Framework\\App\\Bootstrap::create(BP, $_SERVER)->getObjectManager();',
+        '$objects->get(\\Magento\\Framework\\App\\State::class)->setAreaCode(\'adminhtml\');',
+        body,
+        'MEGA_MENU_PHP',
+        'php "$script" < /dev/null',
+        'rm -f "$script"',
+    ].join('\n');
+}
+
+/** Cleans the caches of what the shop prints, which a change of a menu or a setting leaves stale. */
+export const CLEAN_CACHES = 'bin/magento cache:clean block_html full_page < /dev/null > /dev/null';
+
+/**
+ * The line of a PHP script that makes the shop read its settings again. It takes the settings out of the configuration
+ * cache and leaves the rest of it, which every following call would otherwise build anew.
+ */
+export const READ_SETTINGS_AGAIN = '$objects->get(\\Magento\\Framework\\App\\Config\\ReinitableConfigInterface::class)->reinit();';

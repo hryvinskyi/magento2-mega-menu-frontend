@@ -44,7 +44,7 @@ test(
 );
 
 test(
-    'with submenus loaded when first needed, the page arrives with empty panels, one request fills them, and the next page asks for none',
+    'with submenus loaded when first needed, the page arrives with panels that hold nothing but their head, one request fills them, and the next page asks for none',
     { tag: MUTATING_TAG },
     async ({ menu, page, settings }) => {
         await settings.set(SETTING.submenus, 'needed');
@@ -55,8 +55,8 @@ test(
         await menu.expectStarted();
 
         await expect(panels, 'one panel for each item with a submenu').toHaveCount(3);
-        await expect(menu.nav().locator('[data-mm-panel][data-mm-empty]'), 'every panel arrives empty').toHaveCount(3);
-        await expect(panels.locator('a'), 'and holds no link').toHaveCount(0);
+        await expect(menu.nav().locator('[data-mm-panel][data-mm-empty]'), 'every panel arrives unfilled').toHaveCount(3);
+        await expect(panels.locator('a:not(.mm__all)'), 'and links to nothing but the page of its own item').toHaveCount(0);
 
         await menu.link('i_shop').hover();
         await expect.poll(() => submenus.requests, 'reaching for the menu asks for the submenus').toBe(1);

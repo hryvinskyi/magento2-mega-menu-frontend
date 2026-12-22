@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Every phrase in the dictionaries of all 26 locales. The new rows are machine-translated.
 - Collect eligible menu navigations with optional consent and event integrations. Preview interactions are excluded.
 - Count the openings of the bar's submenus and the clicks that follow them, under the same consent, and send them when
   the page is hidden or left.

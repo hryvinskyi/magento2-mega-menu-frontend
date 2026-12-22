@@ -63,9 +63,10 @@ test.describe('a browser that runs no script', () => {
     );
 
     test(
-        'on a phone reaches every link of the menu through the plain opener',
+        'on a phone reaches every link of the menu through the plain opener, once the submenus come with the page',
         { tag: PHONE },
-        async ({ menu }) => {
+        async ({ menu, settings }) => {
+            await settings.set(SETTING.submenus, 'page');
             await menu.open(LINKED_CATEGORY);
 
             await expectThePlainOpenerShowsEveryLink(menu);

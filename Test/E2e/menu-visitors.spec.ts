@@ -112,8 +112,8 @@ test(
             await expect(menu.panel(key)).toBeVisible();
             const nodes = await accessibleNodes(page);
 
-            expect(nodes.filter(node => node.role === 'navigation').map(node => node.name), 'the menu is a named navigation landmark')
-                .toEqual(['Browser sample (imported)']);
+            expect(nodes.filter(node => node.role === 'navigation').map(node => node.name), 'the menu of the header is the main navigation landmark')
+                .toEqual(['Main']);
             expect(nodes.filter(node => /^menu/.test(node.role)), 'nothing in it is a menu, a menu bar or a menu item').toEqual([]);
             expect(nodes.filter(node => NAMED_ROLES.includes(node.role) && node.name === ''), 'every control, link, tab and picture has a name')
                 .toEqual([]);
