@@ -27,8 +27,14 @@ import { WORKSPACE } from './entries.mjs';
 const TSC = join(WORKSPACE, 'node_modules', 'typescript', 'bin', 'tsc');
 const PROJECTS = ['tsconfig.json', 'tsconfig.inner.json', 'tsconfig.scripts.json'];
 
-/** The specifiers the workspace's tsconfig maps to another package's sources: the preview protocol's. */
-const PUBLISHED = Object.freeze(['Hryvinskyi_MegaMenuApi/preview-protocol']);
+/**
+ * The specifiers the workspace's tsconfig maps to another package's sources: the menu's preview protocol, and the
+ * parts every storefront preview builds its frame script from.
+ */
+const PUBLISHED = Object.freeze([
+    'Hryvinskyi_MegaMenuApi/preview-protocol',
+    'Hryvinskyi_StorefrontPreview/preview-frame',
+]);
 
 /**
  * A parsed JSON object, or an empty one for anything else

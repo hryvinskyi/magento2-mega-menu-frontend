@@ -3,13 +3,12 @@
  * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
  * GitHub: https://github.com/hryvinskyi
  */
-import { drawn } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
+import { drawn, type FromThePreview } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
+import { showDrafts, textsOf, type DraftShowing } from 'Hryvinskyi_StorefrontPreview/preview-frame';
 import { barRoom } from './bar-room.ts';
 import { BOTTOM_BAR } from './bottom-bar.ts';
-import type { Telling } from './reporting.ts';
-import { latestRequest, textsOf } from './rules.ts';
 
-export type Fragment = {
+export interface MenuFragment {
     readonly nav: HTMLElement;
     /** The bottom bar of the menu; null for a menu without one. */
     readonly bottom: HTMLElement | null;
@@ -17,7 +16,10 @@ export type Fragment = {
     readonly hidden: readonly string[];
     /** The markup and the styles as the shop answered them, by which two answers are told to be the same. */
     readonly written: string;
-} | { readonly nav: null; readonly styles: null; readonly hidden: readonly [] };
+}
+
+/** What the shop answers for a draft: its menu, or none for a menu that is switched off. */
+export type Fragment = MenuFragment | { readonly nav: null; readonly styles: null; readonly hidden: readonly [] };
 
 /** The one `nav` a piece of the shop's markup holds, read off the page; undefined when it holds anything else. */
 function onlyNav(page: Document, markup: string, selector: string): HTMLElement | undefined {
@@ -52,87 +54,34 @@ function fragment(page: Document, body: unknown): Fragment | null {
 /** The menu the page shows; null when it shows none. */
 export const menuOf = (page: Document): HTMLElement | null => page.querySelector('nav[data-mm]');
 
-/** Work done with the next drawing of the page; at once in a tab out of sight, which the browser does not draw. */
-function whenDrawn(view: Window, work: () => void): void {
-    if (view.document.visibilityState === 'hidden') {
-        work();
-        return;
-    }
-    view.requestAnimationFrame(work);
+/** The draft a page was drawn from when it was loaded. */
+export interface LoadedDraft {
+    /** Its token; null for a page that shows none. */
+    readonly token: string | null;
+    /** Whether the page still shows what it was loaded with, so that asking for this draft fetches nothing. */
+    stillShown(): boolean;
 }
 
+const NOT_LOADED: LoadedDraft = { token: null, stillShown: () => false };
+
+/** Shows newer drafts of the menu; a draft that is shown is told of with the room its bar has. */
 export function showDraft(
     view: Window,
     address: string | null,
-    tell: Telling,
+    tell: (message: FromThePreview<'drawn'>) => void,
     swap: (next: Fragment) => boolean,
-) {
-    const next = latestRequest();
-    let pending: AbortController | undefined;
-    const cancel = (): void => pending?.abort();
-    view.addEventListener('pagehide', cancel);
+    loaded: LoadedDraft = NOT_LOADED,
+): DraftShowing {
+    const page = view.document;
 
-    function show(token: string): void {
-        cancel();
-        const controller = new AbortController();
-        pending = controller;
-        const current = next();
-        const deadline = AbortSignal.timeout(10000);
-        const signal = AbortSignal.any([controller.signal, deadline]);
-        const active = (): boolean => current() && !controller.signal.aborted;
-        const refuse = (): void => {
-            if (active()) {
-                controller.abort();
-                tell(drawn(token, 'refused'));
-            }
-        };
-        deadline.addEventListener('abort', refuse, { once: true, signal: controller.signal });
-
-        async function fetchMenu(): Promise<void> {
-            const url = address && new URL(address, view.location.href);
-            if (!url || url.origin !== view.location.origin) {
-                refuse();
-                return;
-            }
-            url.searchParams.set('draft', token);
-            const response = await view.fetch(url.href, {
-                mode: 'same-origin', redirect: 'error', cache: 'no-store', signal,
-                headers: { Accept: 'application/json' },
-            });
-            if (!active()) {
-                return;
-            }
-            if (!response.ok) {
-                controller.abort();
-                tell(drawn(token, response.status === 410 ? 'expired' : 'refused'));
-                return;
-            }
-            const data: unknown = await response.json();
-            if (!active()) {
-                return;
-            }
-            const menu = fragment(view.document, data);
-            if (!menu) {
-                refuse();
-                return;
-            }
-            deadline.removeEventListener('abort', refuse);
-            whenDrawn(view, () => {
-                if (!active()) {
-                    return;
-                }
-                let shown: boolean;
-                try {
-                    shown = swap(menu);
-                } catch {
-                    refuse();
-                    return;
-                }
-                tell(shown ? drawn(token, 'shown', barRoom(view, menuOf(view.document))) : drawn(token, 'refused'));
-            });
-        }
-        void fetchMenu().catch(refuse);
-    }
-
-    return { show, cancel };
+    return showDrafts(view, {
+        address,
+        openedWith: loaded.token,
+        stillShown: loaded.stillShown,
+        parse: (answer) => fragment(page, answer),
+        swap,
+        drawn: (token, outcome) => tell(outcome === 'shown'
+            ? drawn(token, outcome, barRoom(view, menuOf(page)))
+            : drawn(token, outcome)),
+    });
 }

@@ -44,19 +44,17 @@ import {
     drawn,
     partClicked,
     partsHidden,
+    readToThePreview,
     ready,
     submenuShown,
     type FromThePreview,
     type ToThePreview,
     type ToThePreviewType,
 } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
-import { accepted, textsOf } from './rules.ts';
+import {
+    editorLink, jsonIn, keepInPlace, openedWith, readiness, textsOf, type EditorLink, type MessageTarget,
+} from 'Hryvinskyi_StorefrontPreview/preview-frame';
 import { clickedTab, selectedCategory } from './tabs.ts';
-
-/** A window a message may be posted to, as this script posts one. */
-export interface MessageTarget {
-    postMessage(message: unknown, targetOrigin: string): void;
-}
 
 /** What the render does with each message the screen tells it, by the message's name. */
 type MessageHandlers = { readonly [K in ToThePreviewType]: (message: ToThePreview<K>) => void };
@@ -66,7 +64,7 @@ export interface EditorObeying extends MessageHandlers {
 }
 
 /** The attribute the page prints the origin of the screen that shows the render in, on this script's own element. */
-const EDITOR_ORIGIN = 'data-mm-editor';
+export const EDITOR_ORIGIN = 'data-mm-editor';
 
 /** A menu the server wrote. */
 const MENU = 'nav[data-mm]';
@@ -75,11 +73,8 @@ const MENU = 'nav[data-mm]';
 const PART = '[data-mm-part]';
 const PART_NAME = 'data-mm-part';
 
-/** A link that carries an address, which is what a click on it would take the browser to. */
-const ADDRESS = 'a[href]';
-
-/** The block of JSON data the page prints the parts the render's visit hid in. */
-const HIDDEN_PARTS = 'script[type="application/json"][data-mm-hidden]';
+/** The attribute of the block of JSON data the page prints the parts the render's visit hid in. */
+const HIDDEN_PARTS = 'data-mm-hidden';
 
 /** An item whose submenu is open, as the menu's script marks it. */
 const OPEN_ITEM = '.mm__item[data-mm-open]';
@@ -112,19 +107,7 @@ export interface Reports {
 }
 
 /** The parts the page says the render's visit hid; null when it says none, or not in the form the server prints. */
-export function hiddenParts(page: Document): readonly string[] | null {
-    const printed = page.querySelector(HIDDEN_PARTS)?.textContent ?? null;
-    if (printed === null) {
-        return null;
-    }
-    try {
-        const parsed: unknown = JSON.parse(printed);
-
-        return textsOf(parsed);
-    } catch {
-        return null;
-    }
-}
+export const hiddenParts = (page: Document): readonly string[] | null => textsOf(jsonIn(page, HIDDEN_PARTS));
 
 function reportHiddenParts(parts: readonly string[] | null, tell: Telling): void {
     if (parts !== null) {
@@ -145,26 +128,6 @@ function reportClicks(page: Document, tell: Telling): void {
             tell(clicked.closest('[data-mm-add]') ? addBlockAsked(part) : partClicked(part));
         }
     });
-}
-
-/**
- * Keeps the render where it is: a click that would travel to an address of the shop travels nowhere, and neither
- * does a form. A click on anything else is left exactly as it was, and every listener of the page still hears it —
- * refusing what a click would do is not refusing the click.
- */
-function preventTravel(page: Document): void {
-    page.addEventListener('click', (event) => {
-        if (event.target instanceof Element && event.target.closest(ADDRESS) !== null) {
-            event.preventDefault();
-        }
-    });
-    page.addEventListener('submit', (event) => {
-        event.preventDefault();
-    });
-    // Header search can submit directly after a suggestion or Enter, bypassing the submit event.
-    for (const form of page.querySelectorAll<HTMLFormElement>('header form')) {
-        form.submit = () => undefined;
-    }
 }
 
 /** Report a change of part or category once, after the menu has updated all its tabs. */
@@ -218,10 +181,10 @@ function reportReady(page: Document, announce: () => void): void {
 const obey = <K extends ToThePreviewType>(obeying: MessageHandlers, message: ToThePreview<K>): void =>
     obeying[message.type](message);
 
-/** Hears what the screen at `origin`, framing the render from `editor`, tells it; nothing posted from elsewhere. */
-function hearTheEditor(view: Window, origin: string, editor: MessageTarget, obeying: EditorObeying): void {
-    view.addEventListener('message', (event: MessageEvent) => {
-        const message = accepted(event.data, event.origin, origin, event.source === editor);
+/** Hears what the screen that frames the render tells it. */
+function hearTheEditor(link: EditorLink, obeying: EditorObeying): void {
+    link.listen((posted) => {
+        const message = readToThePreview(posted);
         if (message !== null) {
             obey(obeying, message);
         }
@@ -239,28 +202,21 @@ export function startReporting(
     actions: EditorObeying | ((reports: Reports) => EditorObeying),
     expired = false,
 ): void {
-    const origin = page.querySelector(`script[${EDITOR_ORIGIN}]`)?.getAttribute(EDITOR_ORIGIN) ?? '';
-    const view = page.defaultView;
-    if (origin === '' || origin === '*' || view === null) {
+    const link = editorLink(page, editor, EDITOR_ORIGIN);
+    if (link === null) {
         return;
     }
-    const tell: Telling = (message: FromThePreview): void => editor.postMessage(message, origin);
+    const tell: Telling = link.tell;
     const replaced = (hidden: readonly string[]): void => {
         observe();
         reportHiddenParts(hidden, tell);
     };
     const obeying = typeof actions === 'function' ? actions({ tell, replaced }) : actions;
     const observe = reportOpenSubmenus(page, tell, obeying);
-    hearTheEditor(view, origin, editor, obeying);
-    reportReady(page, () => {
-        tell(ready());
-        const token = new URL(page.URL).searchParams.get('draft');
-        if (expired && token) {
-            tell(drawn(token, 'expired'));
-        }
-    });
+    hearTheEditor(link, obeying);
+    reportReady(page, readiness(link, { ready, drawn }, expired ? openedWith(page) : null));
     reportHiddenParts(hiddenParts(page), tell);
     reportClicks(page, tell);
     observe();
-    preventTravel(page);
+    keepInPlace(page);
 }

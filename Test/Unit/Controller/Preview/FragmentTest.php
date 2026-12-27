@@ -11,7 +11,8 @@ namespace Hryvinskyi\MegaMenuFrontend\Test\Unit\Controller\Preview;
 
 use Hryvinskyi\MegaMenuFrontend\Controller\Preview\Fragment;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewFragment;
-use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewHeaders;
+use Hryvinskyi\StorefrontPreview\Model\Answer\PreviewAccess;
+use Hryvinskyi\StorefrontPreview\Model\Answer\PreviewHeaders;
 use Laminas\Http\Header\HeaderInterface;
 use Magento\Framework\Controller\Result\Json;
 use Magento\Framework\Controller\Result\Raw;
@@ -94,7 +95,8 @@ class FragmentTest extends TestCase
         );
         $response = new Response();
 
-        (new Fragment($results, $fragment, new PreviewHeaders()))->execute()->renderResult($response);
+        $access = new PreviewAccess($results, new PreviewHeaders());
+        (new Fragment($results, $fragment, $access))->execute()->renderResult($response);
 
         $read = ['status' => $response->getHttpResponseCode(), 'body' => (string)$response->getBody()];
         foreach (array_keys($this->kept()) as $name) {

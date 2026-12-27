@@ -10,8 +10,9 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Controller\Preview;
 
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAnswer;
-use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewHeaders;
+use Hryvinskyi\StorefrontPreview\Api\PreviewAccessInterface;
 use Magento\Framework\App\Action\HttpGetActionInterface;
+use Magento\Framework\App\ViewInterface;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
 
@@ -30,18 +31,20 @@ use Magento\Framework\Controller\ResultInterface;
  */
 class Index implements HttpGetActionInterface
 {
-    private const NOT_FOUND = 404;
-
     /**
      * @param ResultFactory $results
      * @param PreviewAnswer $answer
-     * @param PreviewHeaders $headers
+     * @param PreviewAccessInterface $access
+     * @param ViewInterface $view Initializes the shared view before the result page so blocks cannot replace
+     *     the layout builder during generation.
      */
     public function __construct(
         private readonly ResultFactory $results,
         private readonly PreviewAnswer $answer,
-        private readonly PreviewHeaders $headers
+        private readonly PreviewAccessInterface $access,
+        ViewInterface $view
     ) {
+        $view->getPage();
     }
 
     /**
@@ -51,11 +54,9 @@ class Index implements HttpGetActionInterface
      */
     public function execute(): ResultInterface
     {
-        if (!$this->answer->isAddressed()) {
-            return $this->headers->ofTheEditorAlone($this->results->create(ResultFactory::TYPE_RAW))
-                ->setHttpResponseCode(self::NOT_FOUND);
-        }
-
-        return $this->headers->ofTheEditorAlone($this->results->create(ResultFactory::TYPE_PAGE));
+        return $this->access->answer(
+            $this->answer->isAddressed() ? $this->answer : null,
+            fn (): ResultInterface => $this->results->create(ResultFactory::TYPE_PAGE)
+        );
     }
 }

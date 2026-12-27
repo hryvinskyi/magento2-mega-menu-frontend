@@ -31,8 +31,10 @@ export interface FiguresOver {
     draw(nav: HTMLElement): void;
     /** Opens the submenu the figures ask for, and closes any other. */
     open(nav: HTMLElement): void;
-    /** Keeps the tab a person chose, and the figures' looks above the menu's, on a menu drawn in place of another. */
+    /** Keeps the tab a person chose on a menu drawn in place of another. */
     follow(previous: HTMLElement, nav: HTMLElement): void;
+    /** Puts the figures' looks above the menu's, which a menu drawn in place of another brings with it. */
+    wear(): void;
 }
 
 const FIGURE = 'data-mm-figure';
@@ -146,7 +148,7 @@ export function figuresOver(view: Window, menu: () => HTMLElement | null, tell: 
             if (tab) {
                 selectTab(nav, tab);
             }
-            wear();
         },
+        wear,
     };
 }

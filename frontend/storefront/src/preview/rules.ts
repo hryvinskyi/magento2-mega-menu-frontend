@@ -3,13 +3,7 @@
  * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
  * GitHub: https://github.com/hryvinskyi
  */
-import {
-    readToThePreview, type PhoneScreen, type PreviewMode, type ToThePreview,
-} from 'Hryvinskyi_MegaMenuApi/preview-protocol';
-
-export function accepted(data: unknown, origin: string, editorOrigin: string, parent: boolean): ToThePreview | null {
-    return parent && origin === editorOrigin ? readToThePreview(data) : null;
-}
+import type { PhoneScreen, PreviewMode } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
 
 /** Only the category target printed on the tab identifies its category. */
 export function tabCategory(target: string | null): number | undefined {
@@ -35,21 +29,4 @@ export function phoneView(screen: PhoneScreen): { readonly drawer: boolean; read
 /** How much of a row is shaded, in percent of its width: a figure that is drawn is never without a length to see. */
 export function shadedLength(share: number): number {
     return Math.max(3, Math.round(100 * share));
-}
-
-/** A response can be superseded even after it has queued a paint. */
-export function latestRequest(): () => () => boolean {
-    let latest = 0;
-    return () => {
-        const sequence = ++latest;
-        return () => sequence === latest;
-    };
-}
-
-export function textsOf(value: unknown): readonly string[] | null {
-    if (!Array.isArray(value)) {
-        return null;
-    }
-    const items: readonly unknown[] = value;
-    return items.every((item): item is string => typeof item === 'string' && item !== '') ? items : null;
 }

@@ -9,146 +9,96 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuFrontend\Model\Render;
 
-use Hryvinskyi\Clock\Api\UtcClockInterface;
 use Hryvinskyi\MegaMenuApi\Api\Data\Preview\PreviewVisitInterface;
 use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidPreviewVisitException;
 use Hryvinskyi\MegaMenuApi\Api\PageTypesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewAddressInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\Data\PreviewVisitInterface as SignedVisitInterface;
+use Hryvinskyi\StorefrontPreview\Api\Data\SignedPreviewInterface;
+use Hryvinskyi\StorefrontPreview\Api\Exception\InvalidPreviewVisitException as InvalidSignedVisitException;
+use Hryvinskyi\StorefrontPreview\Api\PreviewVisitFactoryInterface as SignedVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\SignedAddressFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\SignedAddressInterface;
 use Magento\Framework\App\RequestInterface;
-use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\UrlInterface;
-use Magento\Store\Model\StoreManagerInterface;
 
 /**
  * The address a menu's draft is rendered at, written by the screen that edits the menu and read back by the render
  *
- * It names the menu, the store view whose catalogue the draft is written from, the origin of the document that
- * shows the render, and the instant after which it is no longer answered. The store view is named twice: once the
- * way the platform switches store views, so that the request resolves to it and the render follows it in
- * everything — the catalogue's names, the addresses of its categories, the theme family and the script adapter —
- * and once among the signed facts, so that an address can only be asked for the store view it was written for.
+ * The signer writes and checks what every preview's address says: the menu, the store view, the origin of the document
+ * that shows the render, the end of the address's life, and the customer group and the day of the visit. A draft is a
+ * version nobody has published and its route has no admin session behind it, so an address whose signature does not
+ * hold names nothing at all.
  *
- * The screen signs those facts with the secret of the installation, and an address whose signature does not hold
- * names nothing at all: no menu and no origin. A draft is a version nobody has published, and this is a route with
- * no admin session and no permission behind it, so only an address a screen of this installation wrote is answered,
- * and nothing is read or rendered before the signature holds. The end of its life is one of the signed facts: an
- * address that has been in a browser's history, a proxy's log or a referrer is then a read of a draft for as long
- * as a person edits it and no longer, rather than for ever.
+ * This class adds the facts of a visit that only a menu asks about: the page type, the category and the CMS page. They
+ * are signed with the rest. They are checked when the address is written, where a visit no page view could be is
+ * refused, so a screen learns at once which of its choices is wrong, and again when it is read, where any failure
+ * names nothing: a page type may be listed no longer. Which page types a category or a CMS page belongs to is the
+ * display rules' concern, which simply find no such fact on a page that does not have it.
  *
- * It may also name the visit the draft is rendered as: a customer group, a day, a page type, a category and a CMS page,
- * each one of the signed facts. An address without them names the plainest visit, as one written before there was a
- * choice. The visit is checked when the address is written — a visit no page view could be is refused there, so a
- * screen learns at once which of its choices is wrong — and again when it is read, where any failure names nothing.
- * The page types are the registry's; which of them a category or a CMS page belongs to is the display rules' concern,
- * which simply find no such fact on a page that does not have it.
- *
- * The signature covers the facts and not the route, so the same facts signed once are answered at two addresses: the
- * page that draws the draft in the store view's header, and the menu alone that page's script fetches to swap in a
- * newer draft. The two share one permission and one end of life. Either may also carry the token a draft on the
- * editor's screen is kept under, which is no signed fact: the token is a permission of its own, and a token that is
- * not live draws nothing kept.
+ * The same facts are answered at two addresses: the page that draws the draft in the store view's header, and the menu
+ * alone that page's script fetches to swap in a newer draft. The two share one signature and one end of life.
  */
 class PreviewAddress implements PreviewAddressInterface
 {
     private const ROUTE = 'mega_menu/preview/index';
     private const FRAGMENT_ROUTE = 'mega_menu/preview/fragment';
-    private const DRAFT = 'draft';
     private const MENU = 'menu';
-    private const STORE = 'store';
-    private const ORIGIN = 'origin';
-    private const UNTIL = 'until';
-    private const GROUP = 'group';
-    private const DAY = 'day';
     private const PAGE = 'page';
     private const CATEGORY = 'cat';
     private const CMS_PAGE = 'cms';
-    private const SIGNATURE = 'sig';
 
     /**
-     * The facts the signature covers, in the order it covers them
+     * What the menu calls the facts of a visit the signer refuses
      */
-    private const FACTS = [
-        self::MENU,
-        self::STORE,
-        self::ORIGIN,
-        self::UNTIL,
-        self::GROUP,
-        self::DAY,
-        self::PAGE,
-        self::CATEGORY,
-        self::CMS_PAGE,
+    private const REFUSED = [
+        InvalidSignedVisitException::CUSTOMER_GROUP => InvalidPreviewVisitException::CUSTOMER_GROUP,
+        InvalidSignedVisitException::DAY => InvalidPreviewVisitException::DATE,
     ];
 
     /**
-     * The facts of the visit the draft is rendered as; an address carrying none names the plainest visit
+     * The id of a category: a positive whole number
      */
-    private const VISIT = [self::GROUP, self::DAY, self::PAGE, self::CATEGORY, self::CMS_PAGE];
-
-    /**
-     * What separates one fact from the next in the text that is signed, and a fact's name from its value
-     *
-     * Neither can stand in a fact a screen writes, and the text holds every fact under its own name, so one text
-     * belongs to one set of facts: a signature cannot be read as covering a value moved to another field.
-     */
-    private const BETWEEN_FACTS = "\n";
-    private const AFTER_NAME = '=';
-
-    /**
-     * A row id of this installation: a positive whole number
-     */
-    private const ROW_ID = '/^[1-9][0-9]{0,9}$/';
-
-    /**
-     * A customer group of this installation: a whole number, 0 being a visitor who has not signed in
-     */
-    private const GROUP_ID = '/^(?:0|[1-9][0-9]{0,9})$/';
-
-    /**
-     * A day, `Y-m-d`, before the calendar is asked whether it has it
-     */
-    private const DAY_SHAPE = '/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/';
+    private const CATEGORY_ID = '/^[1-9][0-9]{0,9}$/D';
 
     /**
      * The identifier of a CMS page: letters, digits, and the dash, underscore, dot and slash an address path holds,
      * starting with a letter or a digit
      */
-    private const CMS_IDENTIFIER = '#^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$#';
+    private const CMS_IDENTIFIER = '#^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$#D';
 
     /**
-     * An instant, as the seconds since the epoch
-     */
-    private const INSTANT = '/^[1-9][0-9]{0,18}$/';
-
-    /**
-     * The origin of a document: a scheme the browser serves pages over, a host, and a port where it is not the
-     * scheme's own
+     * Writes and reads the signed addresses of the menus
      *
-     * It is read as strictly as it is written, because the render tells that origin what a visitor did in it: an
-     * origin that is no origin would be a message sent to whoever asked for it.
+     * @var SignedAddressInterface
      */
-    private const ORIGIN_OF_A_DOCUMENT = '#^https?://[A-Za-z0-9.-]+(?::[0-9]{1,5})?$#';
-    private const ORIGIN_LENGTH = 255;
+    private readonly SignedAddressInterface $signed;
 
     /**
      * @param UrlInterface $urls The addresses of the storefront, so that a screen of the admin writing one names
      *        the store view's own pages and not the admin's
-     * @param EncryptorInterface $encryptor Signs and checks with the installation's encryption key
-     * @param UtcClockInterface $clock
      * @param PageTypesInterface $pageTypes The page types a visit may be of
      * @param PreviewVisitFactoryInterface $visits Creates the visit an address names
-     * @param StoreManagerInterface $stores The store views an address may switch the storefront to
+     * @param SignedAddressFactoryInterface $signers
+     * @param SignedVisitFactoryInterface $signedVisits Creates the part of a visit the signer writes
      * @param int $lifetime How long an address is answered for, in seconds
      */
     public function __construct(
-        private readonly UrlInterface $urls,
-        private readonly EncryptorInterface $encryptor,
-        private readonly UtcClockInterface $clock,
+        UrlInterface $urls,
         private readonly PageTypesInterface $pageTypes,
         private readonly PreviewVisitFactoryInterface $visits,
-        private readonly StoreManagerInterface $stores,
-        private readonly int $lifetime = 43200
+        SignedAddressFactoryInterface $signers,
+        private readonly SignedVisitFactoryInterface $signedVisits,
+        int $lifetime = 43200
     ) {
+        $this->signed = $signers->create(
+            self::ROUTE,
+            self::MENU,
+            [self::PAGE, self::CATEGORY, self::CMS_PAGE],
+            $lifetime,
+            $urls
+        );
     }
 
     /**
@@ -160,14 +110,21 @@ class PreviewAddress implements PreviewAddressInterface
         string $editorOrigin,
         ?PreviewVisitInterface $as = null
     ): string {
-        $facts = [
-            self::MENU => (string)$menuId,
-            self::STORE => (string)$storeId,
-            self::ORIGIN => $editorOrigin,
-            self::UNTIL => (string)($this->clock->now()->getTimestamp() + $this->lifetime),
-        ] + ($as === null ? [] : $this->factsOfVisit($as));
+        if ($as === null) {
+            return $this->signed->urlOf($menuId, $storeId, $editorOrigin);
+        }
+        $visit = $this->signedVisitOf($as);
+        $category = $as->getCategoryId();
+        $cmsPage = $as->getCmsPage();
+        $facts = [self::PAGE => $as->getPageType()]
+            + ($category === null ? [] : [self::CATEGORY => (string)$category])
+            + ($cmsPage === null ? [] : [self::CMS_PAGE => $cmsPage]);
+        $refused = $this->refusedOf($facts);
+        if ($refused !== null) {
+            throw new InvalidPreviewVisitException($refused, $this->refusalOf($refused));
+        }
 
-        return $this->addressOf(self::ROUTE, $facts, $this->signatureOf($facts), $storeId);
+        return $this->signed->urlOf($menuId, $storeId, $editorOrigin, $visit, $facts);
     }
 
     /**
@@ -183,17 +140,9 @@ class PreviewAddress implements PreviewAddressInterface
      */
     public function fragmentOf(RequestInterface $request, int $storeId): ?string
     {
-        if ($this->askedOf($request, $storeId) === null) {
-            return null;
-        }
-        $facts = [];
-        foreach (self::FACTS as $fact) {
-            $value = $request->getParam($fact);
-            $facts[$fact] = is_string($value) ? $value : '';
-        }
-        $signature = $request->getParam(self::SIGNATURE);
-
-        return $this->addressOf(self::FRAGMENT_ROUTE, $facts, is_string($signature) ? $signature : '', $storeId);
+        return $this->askedOf($request, $storeId) === null
+            ? null
+            : $this->signed->urlAt(self::FRAGMENT_ROUTE, $request, $storeId);
     }
 
     /**
@@ -204,33 +153,7 @@ class PreviewAddress implements PreviewAddressInterface
      */
     public function draftOf(RequestInterface $request): ?string
     {
-        $token = $request->getParam(self::DRAFT);
-
-        return is_string($token) && $token !== '' ? $token : null;
-    }
-
-    /**
-     * The address of a route of the storefront, carrying a set of facts and their signature
-     *
-     * @param string $route
-     * @param array<string,string> $facts
-     * @param string $signature
-     * @param int $storeId
-     * @return string
-     */
-    private function addressOf(string $route, array $facts, string $signature, int $storeId): string
-    {
-        $query = array_filter($facts, static fn (string $value): bool => $value !== '')
-            + [self::SIGNATURE => $signature];
-
-        return $this->urls->getUrl($route, [
-            '_query' => $query,
-            '_nosid' => true,
-            // The store view itself, not its id: the switch the address carries is written from the scope's code,
-            // and a scope given as an id is read as the store view of the request that writes the address.
-            '_scope' => $this->stores->getStore($storeId),
-            '_scope_to_url' => true,
-        ]);
+        return $this->signed->draftOf($request);
     }
 
     /**
@@ -245,263 +168,85 @@ class PreviewAddress implements PreviewAddressInterface
      */
     public function askedOf(RequestInterface $request, int $storeId): ?array
     {
-        if (!$this->isSigned($request)) {
-            return null;
-        }
-        $menu = $request->getParam(self::MENU);
-        $store = $request->getParam(self::STORE);
-        $origin = $request->getParam(self::ORIGIN);
-        $until = $request->getParam(self::UNTIL);
-        if (!$this->isRowId($menu) || !$this->isRowId($store) || !$this->isInstant($until)) {
-            return null;
-        }
-        if ((int)$store !== $storeId || (int)$until < $this->clock->now()->getTimestamp()) {
-            return null;
-        }
-        if (!$this->isOrigin($origin)) {
-            return null;
-        }
-        $visit = $this->visitFactsOf($request);
-        $namesAVisit = implode('', $visit) !== '';
-        if ($namesAVisit && !$this->isVisit($visit)) {
+        $signed = $this->signed->read($request, $storeId);
+        if ($signed === null || $signed->getSubjectId() < 1 || $this->refusedOf($signed->getFacts()) !== null) {
             return null;
         }
 
-        return [(int)$menu, $origin, $namesAVisit ? $this->visitOf($visit) : null];
+        return [$signed->getSubjectId(), $signed->getEditorOrigin(), $this->visitOf($signed)];
     }
 
     /**
-     * The facts of a visit, as an address carries them, checked
+     * The part of a visit the signer writes: its customer group and its day
      *
      * @param PreviewVisitInterface $visit
-     * @return array<string,string> '' for a category or a CMS page the visit has none of
-     * @throws InvalidPreviewVisitException When the visit is one no page view could be
+     * @return SignedVisitInterface
+     * @throws InvalidPreviewVisitException When no page view could have that group or that day
      */
-    private function factsOfVisit(PreviewVisitInterface $visit): array
+    private function signedVisitOf(PreviewVisitInterface $visit): SignedVisitInterface
     {
-        $category = $visit->getCategoryId();
-        $cmsPage = $visit->getCmsPage();
-        $facts = [
-            self::GROUP => (string)$visit->getCustomerGroupId(),
-            self::DAY => $visit->getDate(),
-            self::PAGE => $visit->getPageType(),
-            self::CATEGORY => $category === null ? '' : (string)$category,
-            self::CMS_PAGE => $cmsPage ?? '',
-        ];
-        $holds = [
-            InvalidPreviewVisitException::CUSTOMER_GROUP => $this->isGroupId($facts[self::GROUP]),
-            InvalidPreviewVisitException::DATE => $this->isDay($facts[self::DAY]),
-            InvalidPreviewVisitException::PAGE_TYPE => $this->isPageType($facts[self::PAGE]),
-            InvalidPreviewVisitException::CATEGORY => $category === null || $this->isCategoryId($facts[self::CATEGORY]),
-            InvalidPreviewVisitException::CMS_PAGE => $cmsPage === null || $this->isCmsPage($cmsPage),
-        ];
-        foreach ($holds as $fact => $held) {
-            if (!$held) {
-                throw new InvalidPreviewVisitException(
-                    $fact,
-                    sprintf('The %s of the visit a draft is rendered as is one no page view could have.', $fact)
-                );
-            }
+        try {
+            return $this->signedVisits->create($visit->getCustomerGroupId(), $visit->getDate());
+        } catch (InvalidSignedVisitException $refusal) {
+            $fact = self::REFUSED[$refusal->getFact()] ?? $refusal->getFact();
+            throw new InvalidPreviewVisitException($fact, $this->refusalOf($fact));
         }
-
-        return $facts;
     }
 
     /**
-     * The facts of the visit an address carries, '' for each it does not
+     * What the log is told about a fact that is refused
      *
-     * Read once the signature holds, which it does only for facts given as texts.
-     *
-     * @param RequestInterface $request
-     * @return array<string,string>
-     */
-    private function visitFactsOf(RequestInterface $request): array
-    {
-        $facts = [];
-        foreach (self::VISIT as $fact) {
-            $value = $request->getParam($fact);
-            $facts[$fact] = is_string($value) ? $value : '';
-        }
-
-        return $facts;
-    }
-
-    /**
-     * Whether the facts an address carries are those of a visit some page view could be
-     *
-     * @param array<string,string> $facts
-     * @return bool
-     */
-    private function isVisit(array $facts): bool
-    {
-        $category = $facts[self::CATEGORY] ?? '';
-        $cmsPage = $facts[self::CMS_PAGE] ?? '';
-
-        return $this->isGroupId($facts[self::GROUP] ?? '')
-            && $this->isDay($facts[self::DAY] ?? '')
-            && $this->isPageType($facts[self::PAGE] ?? '')
-            && ($category === '' || $this->isCategoryId($category))
-            && ($cmsPage === '' || $this->isCmsPage($cmsPage));
-    }
-
-    /**
-     * The visit the checked facts of an address name
-     *
-     * @param array<string,string> $facts
-     * @return PreviewVisitInterface
-     */
-    private function visitOf(array $facts): PreviewVisitInterface
-    {
-        $category = $facts[self::CATEGORY] ?? '';
-        $cmsPage = $facts[self::CMS_PAGE] ?? '';
-
-        return $this->visits->create(
-            (int)($facts[self::GROUP] ?? 0),
-            $facts[self::DAY] ?? '',
-            $facts[self::PAGE] ?? '',
-            $category === '' ? null : (int)$category,
-            $cmsPage === '' ? null : $cmsPage
-        );
-    }
-
-    /**
-     * Whether the facts of an address carry the signature this installation gives them
-     *
-     * It is the first thing the reader asks, so that an address nobody's screen wrote costs a hash and nothing
-     * else. The signature is compared in constant time, which tells nothing about how much of a wrong one is
-     * right.
-     *
-     * @param RequestInterface $request
-     * @return bool
-     */
-    private function isSigned(RequestInterface $request): bool
-    {
-        $given = $request->getParam(self::SIGNATURE);
-        if (!is_string($given)) {
-            return false;
-        }
-        $facts = [];
-        foreach (self::FACTS as $fact) {
-            $value = $request->getParam($fact);
-            if ($value !== null && !is_string($value)) {
-                return false;
-            }
-            $facts[$fact] = $value ?? '';
-        }
-
-        return hash_equals($this->signatureOf($facts), $given);
-    }
-
-    /**
-     * The signature of a set of facts
-     *
-     * Every fact stands in the signed text under its own name and in one order, whether the address carries it or
-     * not, so that one signature belongs to one address.
-     *
-     * @param array<string,string> $facts
+     * @param string $fact
      * @return string
      */
-    private function signatureOf(array $facts): string
+    private function refusalOf(string $fact): string
     {
-        $signed = [];
-        foreach (self::FACTS as $fact) {
-            $signed[] = $fact . self::AFTER_NAME . ($facts[$fact] ?? '');
+        return sprintf('The %s of the visit a draft is rendered as is one no page view could have.', $fact);
+    }
+
+    /**
+     * The first of the menu's own facts that no page view could have
+     *
+     * @param array<string,string> $facts The facts by their names in the address; one left out is a fact the visit
+     *        does not have, and so is a page type of ''
+     * @return string|null The name the menu calls it by; null when every one holds
+     */
+    private function refusedOf(array $facts): ?string
+    {
+        $page = $facts[self::PAGE] ?? '';
+        $holds = [
+            InvalidPreviewVisitException::PAGE_TYPE => $page === ''
+                || array_key_exists($page, $this->pageTypes->all()),
+            InvalidPreviewVisitException::CATEGORY => !isset($facts[self::CATEGORY])
+                || preg_match(self::CATEGORY_ID, $facts[self::CATEGORY]) === 1,
+            InvalidPreviewVisitException::CMS_PAGE => !isset($facts[self::CMS_PAGE])
+                || preg_match(self::CMS_IDENTIFIER, $facts[self::CMS_PAGE]) === 1,
+        ];
+        $refused = array_search(false, $holds, true);
+
+        return $refused === false ? null : $refused;
+    }
+
+    /**
+     * The visit an address names
+     *
+     * @param SignedPreviewInterface $signed One whose facts were checked
+     * @return PreviewVisitInterface|null Null for the plainest visit
+     */
+    private function visitOf(SignedPreviewInterface $signed): ?PreviewVisitInterface
+    {
+        $visit = $signed->getVisit();
+        if ($visit === null) {
+            return null;
         }
+        $facts = $signed->getFacts();
 
-        return $this->encryptor->hash(implode(self::BETWEEN_FACTS, $signed));
-    }
-
-    /**
-     * Whether a value is a row id of this installation
-     *
-     * @param mixed $value
-     * @return bool
-     * @phpstan-assert-if-true string $value
-     */
-    private function isRowId(mixed $value): bool
-    {
-        return is_string($value) && preg_match(self::ROW_ID, $value) === 1;
-    }
-
-    /**
-     * Whether a text is a customer group of this installation
-     *
-     * @param string $value
-     * @return bool
-     */
-    private function isGroupId(string $value): bool
-    {
-        return preg_match(self::GROUP_ID, $value) === 1;
-    }
-
-    /**
-     * Whether a text is the id of a category of this installation
-     *
-     * @param string $value
-     * @return bool
-     */
-    private function isCategoryId(string $value): bool
-    {
-        return preg_match(self::ROW_ID, $value) === 1;
-    }
-
-    /**
-     * Whether a text is a day the calendar has, `Y-m-d`
-     *
-     * @param string $value
-     * @return bool
-     */
-    private function isDay(string $value): bool
-    {
-        return preg_match(self::DAY_SHAPE, $value, $parts) === 1
-            && checkdate((int)$parts[2], (int)$parts[3], (int)$parts[1]);
-    }
-
-    /**
-     * Whether a text is a page type the registry lists, or '' for no particular page
-     *
-     * @param string $value
-     * @return bool
-     */
-    private function isPageType(string $value): bool
-    {
-        return $value === '' || array_key_exists($value, $this->pageTypes->all());
-    }
-
-    /**
-     * Whether a text is the identifier a CMS page can have
-     *
-     * @param string $value
-     * @return bool
-     */
-    private function isCmsPage(string $value): bool
-    {
-        return preg_match(self::CMS_IDENTIFIER, $value) === 1;
-    }
-
-    /**
-     * Whether a value is an instant
-     *
-     * @param mixed $value
-     * @return bool
-     * @phpstan-assert-if-true string $value
-     */
-    private function isInstant(mixed $value): bool
-    {
-        return is_string($value) && preg_match(self::INSTANT, $value) === 1;
-    }
-
-    /**
-     * Whether a value is the origin of a document
-     *
-     * @param mixed $value
-     * @return bool
-     * @phpstan-assert-if-true string $value
-     */
-    private function isOrigin(mixed $value): bool
-    {
-        return is_string($value)
-            && strlen($value) <= self::ORIGIN_LENGTH
-            && preg_match(self::ORIGIN_OF_A_DOCUMENT, $value) === 1;
+        return $this->visits->create(
+            $visit->getCustomerGroupId(),
+            $visit->getDay(),
+            $facts[self::PAGE] ?? '',
+            isset($facts[self::CATEGORY]) ? (int)$facts[self::CATEGORY] : null,
+            $facts[self::CMS_PAGE] ?? null
+        );
     }
 }

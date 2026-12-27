@@ -10,10 +10,9 @@ declare(strict_types=1);
 namespace Hryvinskyi\MegaMenuFrontend\Controller\Preview;
 
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewFragment;
-use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewHeaders;
+use Hryvinskyi\StorefrontPreview\Api\PreviewAccessInterface;
 use Magento\Framework\App\Action\HttpGetActionInterface;
 use Magento\Framework\Controller\Result\Json;
-use Magento\Framework\Controller\Result\Raw;
 use Magento\Framework\Controller\ResultFactory;
 use Magento\Framework\Controller\ResultInterface;
 
@@ -28,18 +27,15 @@ use Magento\Framework\Controller\ResultInterface;
  */
 class Fragment implements HttpGetActionInterface
 {
-    private const NOT_FOUND = 404;
-    private const GONE = 410;
-
     /**
      * @param ResultFactory $results
      * @param PreviewFragment $fragment
-     * @param PreviewHeaders $headers
+     * @param PreviewAccessInterface $access
      */
     public function __construct(
         private readonly ResultFactory $results,
         private readonly PreviewFragment $fragment,
-        private readonly PreviewHeaders $headers
+        private readonly PreviewAccessInterface $access
     ) {
     }
 
@@ -50,34 +46,29 @@ class Fragment implements HttpGetActionInterface
      */
     public function execute(): ResultInterface
     {
-        if (!$this->fragment->isAddressed()) {
-            return $this->headers->ofTheEditorAlone($this->nothing(self::NOT_FOUND));
-        }
-        $answer = $this->fragment->answer();
+        return $this->access->answer(
+            $this->fragment->isAddressed() ? $this->fragment : null,
+            fn (PreviewFragment $fragment): ?ResultInterface => $this->drawn($fragment)
+        );
+    }
+
+    /**
+     * The menu alone, as JSON
+     *
+     * @param PreviewFragment $fragment
+     * @return ResultInterface|null Null when the address names no draft still kept
+     */
+    private function drawn(PreviewFragment $fragment): ?ResultInterface
+    {
+        $answer = $fragment->answer();
         if ($answer === null) {
-            return $this->headers->ofTheEditorAlone($this->nothing(self::GONE));
+            return null;
         }
         $json = $this->results->create(ResultFactory::TYPE_JSON);
         if (!$json instanceof Json) {
             throw new \LogicException('The result factory answers no JSON result.');
         }
 
-        return $this->headers->ofTheEditorAlone($json->setData($answer));
-    }
-
-    /**
-     * An answer with a status and no body
-     *
-     * @param int $status
-     * @return ResultInterface
-     */
-    private function nothing(int $status): ResultInterface
-    {
-        $raw = $this->results->create(ResultFactory::TYPE_RAW);
-        if ($raw instanceof Raw) {
-            $raw->setContents('');
-        }
-
-        return $raw->setHttpResponseCode($status);
+        return $json->setData($answer);
     }
 }

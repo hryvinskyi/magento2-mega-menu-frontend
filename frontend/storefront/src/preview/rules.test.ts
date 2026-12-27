@@ -19,12 +19,3 @@ it('a closed phone leaves the desktop submenu alone while the drawer starts at i
     assert.deepEqual(phoneView({ view: 'drawer' }), { drawer: true, part: null });
     assert.deepEqual(phoneView({ view: 'part', partId: 'bags' }), { drawer: true, part: 'bags' });
 });
-
-it('a second request supersedes the first even when it asks for the same draft', async () => {
-    const { latestRequest } = await import('./rules.ts');
-    const next = latestRequest();
-    const first = next();
-    const second = next();
-    assert.equal(first(), false);
-    assert.equal(second(), true);
-});

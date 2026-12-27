@@ -15,6 +15,7 @@ test(
     'with pictures loaded when the panel first opens, no picture of a panel is asked for until its panel opens',
     { tag: MUTATING_TAG },
     async ({ menu, settings }) => {
+        await settings.set(SETTING.submenus, 'page');
         await settings.set(SETTING.pictures, 'open');
         await menu.openStarted();
         const pictures = await menu.panelPictures();
@@ -33,6 +34,7 @@ test(
     'with pictures loaded with the page, a panel\'s pictures are asked for before any panel opens',
     { tag: MUTATING_TAG },
     async ({ menu, settings }) => {
+        await settings.set(SETTING.submenus, 'page');
         await settings.set(SETTING.pictures, 'page');
         await menu.openStarted();
         const pictures = await menu.panelPictures();

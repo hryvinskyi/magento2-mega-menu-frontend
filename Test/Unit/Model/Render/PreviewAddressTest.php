@@ -16,6 +16,16 @@ use Hryvinskyi\MegaMenuApi\Api\Exception\InvalidPreviewVisitException;
 use Hryvinskyi\MegaMenuApi\Api\PageTypesInterface;
 use Hryvinskyi\MegaMenuApi\Api\Preview\PreviewVisitFactoryInterface;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewAddress;
+use Hryvinskyi\StorefrontPreview\Api\Data\PreviewVisitInterface as SignedVisitInterface;
+use Hryvinskyi\StorefrontPreview\Api\Data\SignedPreviewInterface;
+use Hryvinskyi\StorefrontPreview\Api\PreviewVisitFactoryInterface as SignedVisitFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\SignedAddressFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\SignedAddressInterface;
+use Hryvinskyi\StorefrontPreview\Model\Address\DraftAddress;
+use Hryvinskyi\StorefrontPreview\Model\Address\SignedAddress;
+use Hryvinskyi\StorefrontPreview\Model\Address\SignedPreview;
+use Hryvinskyi\StorefrontPreview\Model\Address\SignedPreviewFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Model\Visit\PreviewVisit as SignedVisit;
 use Magento\Framework\App\RequestInterface;
 use Magento\Framework\Encryption\EncryptorInterface;
 use Magento\Framework\UrlInterface;
@@ -182,6 +192,16 @@ class PreviewAddressTest extends TestCase
         self::assertSame($read, $this->read($asked));
     }
 
+    public function testAnAddressIsWrittenWithTheAddressBuilderTheShopNames(): void
+    {
+        $address = $this->address(urls: $this->urlsOf('https://preview.shop.test/'));
+
+        self::assertStringStartsWith(
+            'https://preview.shop.test/mega_menu/preview/index/?',
+            $address->urlOf(self::MENU, self::STORE, self::ORIGIN)
+        );
+    }
+
     public function testAnAddressNamesNothingForAStoreViewOtherThanItsOwn(): void
     {
         $address = $this->address();
@@ -225,6 +245,8 @@ class PreviewAddressTest extends TestCase
                 ['cms' => 'about us'] + self::VISIT,
                 'cmsPage',
             ],
+            'an empty CMS page identifier' => [['cms' => ''] + self::VISIT, 'cmsPage'],
+            'a CMS page identifier that ends in a line break' => [['cms' => "about-us\n"] + self::VISIT, 'cmsPage'],
             'a customer group that is no group' => [['group' => -1] + self::VISIT, 'customerGroupId'],
         ];
     }
@@ -365,16 +387,54 @@ class PreviewAddressTest extends TestCase
     private function address(
         string $key = self::KEY,
         int $now = self::WRITTEN_AT,
-        array $pageTypes = self::PAGE_TYPES
+        array $pageTypes = self::PAGE_TYPES,
+        ?UrlInterface $urls = null
     ): PreviewAddress {
+        $types = $this->createConfiguredStub(PageTypesInterface::class, ['all' => $pageTypes]);
+        $visits = $this->createStub(PreviewVisitFactoryInterface::class);
+        $visits->method('create')->willReturnCallback(
+            static fn (int $group, string $day, string $page, ?int $category, ?string $cmsPage): PreviewVisitInterface
+                => (new PreviewVisit())->withVisit($group, $day, $page, $category, $cmsPage)
+        );
+        $signedVisits = $this->createStub(SignedVisitFactoryInterface::class);
+        $signedVisits->method('create')->willReturnCallback(
+            static fn (int $group, string $day): SignedVisitInterface => (new SignedVisit())->withVisit($group, $day)
+        );
+
+        return new PreviewAddress(
+            $urls ?? $this->urlsOf('https://shop.test/'),
+            $types,
+            $visits,
+            $this->signers($key, $now, $signedVisits),
+            $signedVisits,
+            self::LIFETIME
+        );
+    }
+
+    /**
+     * An address builder whose addresses start with a base address
+     */
+    private function urlsOf(string $base): UrlInterface
+    {
         $urls = $this->createStub(UrlInterface::class);
         $urls->method('getUrl')->willReturnCallback(
-            static function (?string $route = null, ?array $parameters = null): string {
+            static function (?string $route = null, ?array $parameters = null) use ($base): string {
                 $query = is_array($parameters['_query'] ?? null) ? $parameters['_query'] : [];
 
-                return 'https://shop.test/' . $route . '/?' . http_build_query($query);
+                return $base . $route . '/?' . http_build_query($query);
             }
         );
+
+        return $urls;
+    }
+
+    /**
+     * The signers of an installation with this key, asked at this instant
+     *
+     * As in the shop, a signer nobody names an address builder for writes with one of its own.
+     */
+    private function signers(string $key, int $now, SignedVisitFactoryInterface $visits): SignedAddressFactoryInterface
+    {
         $encryptor = $this->createStub(EncryptorInterface::class);
         $encryptor->method('hash')->willReturnCallback(
             static fn (string $data): string => hash_hmac('sha256', $data, $key)
@@ -383,17 +443,57 @@ class PreviewAddressTest extends TestCase
             'now' => new \DateTimeImmutable('@' . $now),
         ]);
 
-        $types = $this->createConfiguredStub(PageTypesInterface::class, ['all' => $pageTypes]);
-        $visits = $this->createStub(PreviewVisitFactoryInterface::class);
-        $visits->method('create')->willReturnCallback(
-            static fn (int $group, string $day, string $page, ?int $category, ?string $cmsPage): PreviewVisitInterface
-                => (new PreviewVisit())->withVisit($group, $day, $page, $category, $cmsPage)
-        );
-
         $stores = $this->createStub(StoreManagerInterface::class);
         $stores->method('getStore')->willReturn($this->createStub(StoreInterface::class));
 
-        return new PreviewAddress($urls, $encryptor, $clock, $types, $visits, $stores, self::LIFETIME);
+        $previews = $this->createStub(SignedPreviewFactoryInterface::class);
+        $previews->method('create')->willReturnCallback(
+            static function (
+                int $id,
+                int $store,
+                string $origin,
+                ?SignedVisitInterface $as,
+                array $facts
+            ): SignedPreviewInterface {
+                /** @var array<string, string> $facts */
+                return (new SignedPreview())->withPreview($id, $store, $origin, $as, $facts);
+            }
+        );
+        $ownUrls = $this->urlsOf('https://unnamed.test/');
+        $signers = $this->createStub(SignedAddressFactoryInterface::class);
+        $signers->method('create')->willReturnCallback(
+            static function (
+                string $route,
+                string $subject,
+                array $facts = [],
+                int $lifetime = 43200,
+                ?UrlInterface $urls = null
+            ) use (
+                $encryptor,
+                $clock,
+                $stores,
+                $visits,
+                $previews,
+                $ownUrls
+            ): SignedAddressInterface {
+                /** @var list<string> $facts */
+                return new SignedAddress(
+                    $urls ?? $ownUrls,
+                    $encryptor,
+                    $clock,
+                    $stores,
+                    $visits,
+                    $previews,
+                    new DraftAddress(),
+                    $route,
+                    $subject,
+                    $facts,
+                    $lifetime
+                );
+            }
+        );
+
+        return $signers;
     }
 
     /**

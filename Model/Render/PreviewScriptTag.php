@@ -9,7 +9,8 @@ declare(strict_types=1);
 
 namespace Hryvinskyi\MegaMenuFrontend\Model\Render;
 
-use Hryvinskyi\ThemeAssets\Api\AssetRendererInterface;
+use Hryvinskyi\StorefrontPreview\Api\PreviewScriptFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\PreviewScriptInterface;
 use Magento\Framework\Serialize\SerializerInterface;
 
 /**
@@ -52,9 +53,9 @@ class PreviewScriptTag
     private const DATA_END = '</script>';
 
     /**
-     * The element the script reads the rest of what it is handed from
+     * The attribute that marks the element the script reads the rest of what it is handed from
      */
-    private const CONFIG = '<script type="application/json" data-mm-preview>';
+    private const SETTINGS = 'data-mm-preview';
 
     /**
      * The template the drawing of the plus sign stands in, and the name of that drawing
@@ -64,15 +65,23 @@ class PreviewScriptTag
     private const ADD = 'add';
 
     /**
-     * @param AssetRendererInterface $renderer
-     * @param SerializerInterface $serializer A serializer that escapes `<` and `>` in its JSON
+     * Prints the settings and the tag of the script
+     *
+     * @var PreviewScriptInterface
+     */
+    private readonly PreviewScriptInterface $script;
+
+    /**
+     * @param PreviewScriptFactoryInterface $scripts
+     * @param SerializerInterface $serializer Prints every block of data; it escapes `<` and `>` in its JSON
      * @param PartIconDrawings $icons
      */
     public function __construct(
-        private readonly AssetRendererInterface $renderer,
+        PreviewScriptFactoryInterface $scripts,
         private readonly SerializerInterface $serializer,
         private readonly PartIconDrawings $icons
     ) {
+        $this->script = $scripts->create($serializer);
     }
 
     /**
@@ -90,25 +99,15 @@ class PreviewScriptTag
             return '';
         }
 
-        $script = $this->renderer->renderScript(
-            self::SCRIPT,
-            AssetRendererInterface::RENDER_EXTERNAL,
-            AssetRendererInterface::LOAD_DEFER,
-            AssetRendererInterface::PRELOAD_DISABLED,
-            [],
-            ['attributes' => [self::EDITOR_ORIGIN => $editorOrigin]]
-        );
-
-        $config = $this->serializer->serialize([
-            'editorOrigin' => $editorOrigin,
-            'fragmentAddress' => $fragmentAddress,
-            'expired' => $expired,
-            'addBlock' => (string)__('Add a block'),
-        ]);
-
         return self::HIDDEN_PARTS . $this->serializer->serialize($hiddenParts) . self::DATA_END
-            . self::CONFIG . $config . self::DATA_END
+            . $this->script->settingsTag(
+                self::SETTINGS,
+                $editorOrigin,
+                $fragmentAddress,
+                $expired,
+                ['addBlock' => (string)__('Add a block')]
+            )
             . self::ADD_GLYPH . $this->icons->of(self::ADD) . self::ADD_GLYPH_END
-            . $script;
+            . $this->script->scriptTag(self::SCRIPT, self::EDITOR_ORIGIN, $editorOrigin);
     }
 }

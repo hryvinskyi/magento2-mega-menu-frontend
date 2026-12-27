@@ -12,7 +12,11 @@ namespace Hryvinskyi\MegaMenuFrontend\Test\Unit\Model\Render;
 use Hryvinskyi\MegaMenu\Test\Unit\Fake\LoggerFake;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PartIconDrawings;
 use Hryvinskyi\MegaMenuFrontend\Model\Render\PreviewScriptTag;
+use Hryvinskyi\StorefrontPreview\Api\PreviewScriptFactoryInterface;
+use Hryvinskyi\StorefrontPreview\Api\PreviewScriptInterface;
+use Hryvinskyi\StorefrontPreview\Model\Script\PreviewScript;
 use Magento\Framework\Serialize\Serializer\JsonHexTag;
+use Magento\Framework\Serialize\SerializerInterface;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -66,14 +70,32 @@ class PreviewScriptTagTest extends TestCase
         );
     }
 
+    public function testBothBlocksOfDataArePrintedByTheSerializerTheShopNames(): void
+    {
+        $own = $this->createConfiguredStub(SerializerInterface::class, ['serialize' => '[printed by the shop]']);
+
+        self::assertStringStartsWith(
+            '<script type="application/json" data-mm-hidden>[printed by the shop]</script>'
+            . '<script type="application/json" data-mm-preview>[printed by the shop]</script>',
+            $this->tagOf(new RecordingAssetRenderer(), $own)->tag(self::SCREEN, ['i_trade'], self::FRAGMENT, false)
+        );
+    }
+
     /**
      * The tag of a render, drawing its glyphs from a set that holds the plus sign
      */
-    private function tagOf(RecordingAssetRenderer $renderer): PreviewScriptTag
-    {
+    private function tagOf(
+        RecordingAssetRenderer $renderer,
+        SerializerInterface $serializer = new JsonHexTag()
+    ): PreviewScriptTag {
+        $scripts = $this->createStub(PreviewScriptFactoryInterface::class);
+        $scripts->method('create')->willReturnCallback(
+            static fn (SerializerInterface $named): PreviewScriptInterface => new PreviewScript($renderer, $named)
+        );
+
         return new PreviewScriptTag(
-            $renderer,
-            new JsonHexTag(),
+            $scripts,
+            $serializer,
             new PartIconDrawings(new RecordingIconRenderer(['strokes' => ['add']]), new LoggerFake(), 'strokes')
         );
     }

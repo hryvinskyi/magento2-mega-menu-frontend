@@ -3,15 +3,15 @@
  * Author: Volodymyr Hryvinskyi <volodymyr@hryvinskyi.com>
  * GitHub: https://github.com/hryvinskyi
  */
-import { drawn, type PreviewMode, type ToThePreview } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
-import { barRoom } from './bar-room.ts';
+import type { FromThePreview, ToThePreview } from 'Hryvinskyi_MegaMenuApi/preview-protocol';
+import {
+    carryPictures, editMode, fragmentSwaps, openedWith, scrolledLists, settingsIn, type EditNames, type Marking,
+} from 'Hryvinskyi_StorefrontPreview/preview-frame';
 import { swapBottomBar } from './bottom-bar.ts';
-import { carryPictures, scrolledLists } from './carrying.ts';
 import { emptyPartsOf } from './empty-parts.ts';
 import { figuresOver } from './figures.ts';
-import { menuOf, showDraft } from './fragment.ts';
-import { bringIntoView } from './in-view.ts';
-import { hiddenParts, shownSubmenu, type EditorObeying, type Reports } from './reporting.ts';
+import { menuOf, showDraft, type Fragment, type MenuFragment } from './fragment.ts';
+import { EDITOR_ORIGIN, hiddenParts, shownSubmenu, type EditorObeying, type Reports } from './reporting.ts';
 import { phoneView, restore } from './rules.ts';
 import { selectCategory, selectedCategory } from './tabs.ts';
 
@@ -22,31 +22,29 @@ interface Config {
 }
 
 export function configOf(page: Document): Config | null {
-    const printed = page.querySelector('script[type="application/json"][data-mm-preview]')?.textContent;
-    if (!printed) {
-        return null;
-    }
-    try {
-        const config: unknown = JSON.parse(printed);
-        if (!config || typeof config !== 'object'
-            || !('editorOrigin' in config) || typeof config.editorOrigin !== 'string'
-            || config.editorOrigin !== page.querySelector('script[data-mm-editor]')?.getAttribute('data-mm-editor')
-            || !('fragmentAddress' in config)
-            || !(config.fragmentAddress === null || typeof config.fragmentAddress === 'string')
-            || !('expired' in config) || typeof config.expired !== 'boolean'
-            || !('addBlock' in config) || typeof config.addBlock !== 'string') {
-            return null;
-        }
-        return { fragmentAddress: config.fragmentAddress, expired: config.expired, addBlock: config.addBlock };
-    } catch {
-        return null;
-    }
+    const settings = settingsIn(page, { origin: EDITOR_ORIGIN, settings: 'data-mm-preview' });
+    const addBlock = settings?.own['addBlock'];
+
+    return settings === null || typeof addBlock !== 'string'
+        ? null
+        : { fragmentAddress: settings.fragmentAddress, expired: settings.expired, addBlock };
 }
+
+const NAMES: EditNames = {
+    part: 'data-mm-part',
+    edit: 'data-mm-edit',
+    try: 'data-mm-try',
+    selected: 'data-mm-selected',
+    label: 'data-mm-label',
+};
+
+/** The frame drawn around the link of a chosen item, in place of a label. */
+const FRAME = 'data-mm-frame';
 
 /** Every place a part is drawn at: a group of categories is drawn as one item for each of them. */
 function placesOf(nav: HTMLElement, id: string | null): HTMLElement[] {
-    return id === null ? [] : Array.from(nav.querySelectorAll<HTMLElement>('[data-mm-part]'))
-        .filter((part) => part.getAttribute('data-mm-part') === id && !part.closest('[role="tabpanel"][hidden]'));
+    return id === null ? [] : Array.from(nav.querySelectorAll<HTMLElement>(`[${NAMES.part}]`))
+        .filter((part) => part.getAttribute(NAMES.part) === id && !part.closest('[role="tabpanel"][hidden]'));
 }
 
 const partOf = (nav: HTMLElement, id: string | null): HTMLElement | null => placesOf(nav, id)[0] ?? null;
@@ -55,34 +53,45 @@ function reveal(nav: HTMLElement, id: string | null): void {
     nav.dispatchEvent(new CustomEvent('mm:reveal', { detail: partOf(nav, id) }));
 }
 
-const FRAME = 'data-mm-frame';
-const LABEL = 'data-mm-label';
+const itemLink = (part: HTMLElement): HTMLElement | null =>
+    part.matches('.mm__item') ? part.querySelector<HTMLElement>(':scope > .mm__link') : null;
 
-function sign(target: Element, attribute: string, text: string): void {
+/**
+ * The elements a chosen part is outlined at: an item at its link, wherever it is drawn, and any other part itself.
+ * What a group draws under its own items is left out here, because a link does not hold the items under it.
+ */
+function outlinedAt(nav: HTMLElement, id: string): HTMLElement[] {
+    const places = placesOf(nav, id);
+
+    return places
+        .filter((place) => !places.some((other) => other !== place && other.contains(place)))
+        .map((place) => itemLink(place) ?? place);
+}
+
+function sign(target: HTMLElement, attribute: string, text: string): void {
     const drawn = target.ownerDocument.createElement('span');
     drawn.setAttribute(attribute, '');
     drawn.textContent = text;
     target.append(drawn);
 }
 
-/** The outermost places of a part: what a group draws under its own items is not marked again. */
-const outermost = (places: readonly HTMLElement[]): HTMLElement[] =>
-    places.filter((place) => !places.some((other) => other !== place && other.contains(place)));
-
-/** Marks the chosen part: an item at its link, wherever it is drawn, and any other part under its label, if it has one. */
-function mark(nav: HTMLElement, selection: ToThePreview<'outline'> | null): void {
-    nav.querySelectorAll('[data-mm-selected]').forEach((marked) => marked.removeAttribute('data-mm-selected'));
-    nav.querySelectorAll(`[${FRAME}], [${LABEL}]`).forEach((drawn) => drawn.remove());
-    for (const part of outermost(placesOf(nav, selection?.partId ?? null))) {
-        const link = part.matches('.mm__item') ? part.querySelector(':scope > .mm__link') : null;
-        (link ?? part).setAttribute('data-mm-selected', '');
-        if (link) {
-            sign(link, FRAME, '');
-        } else if (selection?.label) {
-            sign(part, LABEL, selection.label);
+/** Frames the link of an item, and draws any other part under its label, if it has one. */
+const MARKING: Marking = {
+    mark(place, label): void {
+        place.setAttribute(NAMES.selected, '');
+        if (!place.hasAttribute(NAMES.part)) {
+            sign(place, FRAME, '');
+            return;
         }
-    }
-}
+        if (label !== '') {
+            sign(place, NAMES.label, label);
+        }
+    },
+    clear(nav): void {
+        nav.querySelectorAll(`[${NAMES.selected}]`).forEach((marked) => marked.removeAttribute(NAMES.selected));
+        nav.querySelectorAll(`[${FRAME}], [${NAMES.label}]`).forEach((drawn) => drawn.remove());
+    },
+};
 
 export function editing(view: Window, config: Config, reports: Reports): EditorObeying {
     const page = view.document;
@@ -90,23 +99,23 @@ export function editing(view: Window, config: Config, reports: Reports): EditorO
     const switchedOff = (): boolean => page.querySelector('p[data-mm-preview="off"]') !== null;
     const empty = emptyPartsOf(page, config.addBlock);
     const figured = figuresOver(view, menu, reports.tell);
-    /** What the render is for: the menu worked on, walked as a visitor walks it, or shown under figures for good. */
-    let mode: PreviewMode | 'figures' = 'edit';
+    const swapIn = fragmentSwaps(page);
+    /** Whether the menu is shown under figures, which it then is for good: nobody edits it or walks it. */
+    let underFigures = false;
+    const edit = editMode(() => underFigures ? null : menu(), NAMES, { marking: MARKING, placesOf: outlinedAt });
+    const inEdit = (): boolean => !underFigures && edit.inEdit();
     let selected: ToThePreview<'outline'> | null = null;
-    /** Whether the chosen part is still to be brought into view: a new one is drawn only with the next draft. */
-    let unseen = false;
     let requested: string | null = null;
     /** What the phone's menu was last asked to show. */
     let onPhone: ToThePreview<'phone'> | null = null;
     let pendingCategory: number | undefined;
-    let sheet: CSSStyleSheet | undefined;
-    /** The draft the page itself was drawn from, until another one takes its place. */
-    let loadedWith = config.expired ? null : new URL(page.URL).searchParams.get('draft');
     /** The answer the menu on the screen was drawn from; none when the page brought the menu with it. */
     let written: string | undefined;
+    /** The parts the visit is not shown in the menu on the screen. */
+    let hidden = hiddenParts(page) ?? [];
 
     function applyCategory(nav: HTMLElement): void {
-        if (mode !== 'edit' || pendingCategory === undefined) {
+        if (!inEdit() || pendingCategory === undefined) {
             return;
         }
         const item = partOf(nav, requested);
@@ -116,24 +125,33 @@ export function editing(view: Window, config: Config, reports: Reports): EditorO
         }
     }
 
+    function drawFigures(nav: HTMLElement): void {
+        empty.leaveOut(nav);
+        nav.removeAttribute(NAMES.edit);
+        nav.removeAttribute(NAMES.try);
+        MARKING.clear(nav);
+        figured.draw(nav);
+    }
+
+    /** Gives a menu what it is shown with. The empty parts go first: a label would make a column look filled. */
     function decorate(nav: HTMLElement): void {
-        nav.toggleAttribute('data-mm-try', mode === 'try');
-        nav.toggleAttribute('data-mm-edit', mode === 'edit');
-        if (mode === 'edit') {
+        if (underFigures) {
+            drawFigures(nav);
+            return;
+        }
+        if (edit.inEdit()) {
             empty.offer(nav);
         } else {
             empty.leaveOut(nav);
         }
-        mark(nav, mode === 'edit' ? selected : null);
-        if (mode === 'figures') {
-            figured.draw(nav);
-        }
+        edit.dress(nav);
     }
 
-    function look(nav: HTMLElement): void {
-        const chosen = unseen && mode === 'edit' ? nav.querySelector('[data-mm-selected]') : null;
-        if (chosen && bringIntoView(chosen)) {
-            unseen = false;
+    /** Brings the chosen part into view once more, though it was seen before: choosing none forgets that it was. */
+    function lookAgain(): void {
+        if (selected) {
+            edit.outline(null, '');
+            edit.outline(selected.partId, selected.label);
         }
     }
 
@@ -146,8 +164,7 @@ export function editing(view: Window, config: Config, reports: Reports): EditorO
             }
             requested = part;
             reveal(nav, part);
-            unseen = true;
-            look(nav);
+            lookAgain();
         }
     }
 
@@ -155,12 +172,14 @@ export function editing(view: Window, config: Config, reports: Reports): EditorO
     // show before it has its new width: what was asked for is shown again once the menu has turned.
     page.addEventListener('mm:screen', (event) => {
         const nav = menu();
-        if (!nav || mode === 'figures' || !(event instanceof CustomEvent)) {
+        if (!nav || underFigures || !(event instanceof CustomEvent)) {
             return;
         }
         if (event.detail === false && onPhone) {
             showOnPhone(nav, onPhone);
-        } else if (event.detail === true && mode === 'edit') {
+            return;
+        }
+        if (event.detail === true && inEdit()) {
             reveal(nav, requested);
         }
     });
@@ -169,134 +188,144 @@ export function editing(view: Window, config: Config, reports: Reports): EditorO
     if (initial) {
         decorate(initial);
     }
-    const { show, cancel } = showDraft(view, config.fragmentAddress, reports.tell, (fragment) => {
-        const previous = menu();
-        const { hidden } = fragment;
-        if (fragment.nav === null) {
-            if (previous || !switchedOff()) {
-                return false;
+
+    /** Puts a newer menu in the place of the one on the screen, open, scrolled and marked as that one was. */
+    function replaceMenu(previous: HTMLElement, { nav, bottom, styles }: MenuFragment): boolean {
+        const shown = shownSubmenu(page);
+        const category = shown.partId === null ? selectedCategory(partOf(previous, requested)) : shown.tabCategoryId;
+        const scrollBack = scrolledLists(previous, NAMES.part);
+        const bottomBarBack = swapBottomBar(page, bottom);
+        /** Tells the menu's script which menu took the place of which, and opens in it what was open. */
+        const takeOver = (gone: HTMLElement, come: HTMLElement): void => {
+            page.dispatchEvent(new CustomEvent('mm:replace', { detail: { previous: gone, nav: come } }));
+            if (underFigures) {
+                figured.open(come);
+                return;
             }
-            reports.replaced(hidden);
-            return true;
+            reveal(come, restore(inEdit() ? 'edit' : 'try', shown.partId, requested));
+        };
+
+        return swapIn({
+            previous,
+            next: nav,
+            styles,
+            prepare: () => carryPictures(previous, nav),
+            settle() {
+                const item = partOf(nav, shown.partId ?? requested);
+                if (item && category !== undefined) {
+                    selectCategory(nav, item, category);
+                }
+                applyCategory(nav);
+                decorate(nav);
+                takeOver(previous, nav);
+                scrollBack(nav);
+                edit.look();
+                nav.querySelectorAll('[data-mm-open]').forEach((open) => open.setAttribute('data-mm-restored', ''));
+                if (underFigures) {
+                    figured.follow(previous, nav);
+                }
+            },
+            putBack(stood) {
+                bottomBarBack();
+                if (stood) {
+                    takeOver(nav, previous);
+                }
+            },
+        });
+    }
+
+    /** Whether the page now shows the draft an answer holds. */
+    function showFragment(fragment: Fragment): boolean {
+        const previous = menu();
+        if (fragment.nav === null) {
+            return previous === null && switchedOff();
         }
-        const { nav, bottom, styles } = fragment;
-        if (!previous || previous.getAttribute('data-mm') !== nav.getAttribute('data-mm')) {
+        if (!previous || previous.getAttribute('data-mm') !== fragment.nav.getAttribute('data-mm')) {
             return false;
         }
         if (written === fragment.written) {
-            reports.replaced(hidden);
             return true;
         }
-        const shown = shownSubmenu(page);
-        const reopen = (nav: HTMLElement): void => {
-            if (mode === 'figures') {
-                figured.open(nav);
-                return;
-            }
-            reveal(nav, restore(mode, shown.partId, requested));
-        };
-        const category = shown.partId === null ? selectedCategory(partOf(previous, requested)) : shown.tabCategoryId;
-        const before = [...page.adoptedStyleSheets];
-        const scrollBack = scrolledLists(previous);
-        page.adoptedStyleSheets = [...before, styles];
-        const bottomBarBack = swapBottomBar(page, bottom);
-        try {
-            carryPictures(previous, nav);
-            previous.replaceWith(nav);
-            if (category !== undefined) {
-                const item = partOf(nav, shown.partId ?? requested);
-                if (item) {
-                    selectCategory(nav, item, category);
-                }
-            }
-            applyCategory(nav);
-            decorate(nav);
-            page.dispatchEvent(new CustomEvent('mm:replace', { detail: { previous, nav } }));
-            reopen(nav);
-            scrollBack(nav);
-            look(nav);
-            nav.querySelectorAll('[data-mm-open]').forEach((item) => item.setAttribute('data-mm-restored', ''));
-            page.adoptedStyleSheets = [...before.filter((current) => current !== sheet), styles];
-            page.querySelector('style[data-mm-own]')?.remove();
-            if (mode === 'figures') {
-                figured.follow(previous, nav);
-            }
-        } catch {
-            page.adoptedStyleSheets = before;
-            bottomBarBack();
-            if (nav.isConnected) {
-                nav.replaceWith(previous);
-                page.dispatchEvent(new CustomEvent('mm:replace', { detail: { previous: nav, nav: previous } }));
-                reopen(previous);
-            }
+        if (!replaceMenu(previous, fragment)) {
             return false;
         }
-        sheet = styles;
         written = fragment.written;
-        loadedWith = null;
-        reports.replaced(hidden);
+        page.querySelector('style[data-mm-own]')?.remove();
+        if (underFigures) {
+            figured.wear();
+        }
+
         return true;
+    }
+
+    /** Tells what became of a draft; one that is shown, after the parts its visit is not shown. */
+    function tellDrawn(message: FromThePreview<'drawn'>): void {
+        if (message.outcome === 'shown') {
+            reports.replaced(hidden);
+        }
+        reports.tell(message);
+    }
+
+    const { show, cancel } = showDraft(view, config.fragmentAddress, tellDrawn, (fragment) => {
+        const shown = showFragment(fragment);
+        if (shown) {
+            hidden = fragment.hidden;
+        }
+
+        return shown;
+    }, {
+        token: config.expired ? null : openedWith(page),
+        stillShown: () => menu() !== null || switchedOff(),
     });
 
     return {
-        show({ token }) {
-            if (token !== loadedWith || (menu() === null && !switchedOff())) {
-                show(token);
-                return;
-            }
-            cancel();
-            reports.replaced(hiddenParts(page) ?? []);
-            reports.tell(drawn(token, 'shown', barRoom(view, menu())));
-        },
+        show: ({ token }) => show(token),
         cancel,
         open({ partId, tabCategoryId }) {
             requested = partId;
             pendingCategory = tabCategoryId;
             const nav = menu();
-            if (nav && mode === 'edit') {
+            if (nav && inEdit()) {
                 applyCategory(nav);
                 reveal(nav, partId);
             }
         },
         tabChanged() {
             const nav = menu();
-            if (nav && selected && mode === 'edit') {
-                mark(nav, selected);
+            if (nav && inEdit()) {
+                edit.dress(nav);
             }
         },
         outline(message) {
-            unseen = message.partId !== selected?.partId || unseen;
             selected = message;
-            const nav = menu();
-            if (nav && mode === 'edit') {
-                mark(nav, message);
-                look(nav);
-            }
+            edit.outline(message.partId, message.label);
         },
         mode(message) {
             const nav = menu();
-            if (mode === 'figures' || mode === message.mode || !nav) {
+            const toEdit = message.mode === 'edit';
+            if (underFigures || !nav || toEdit === edit.inEdit()) {
                 return;
             }
-            mode = message.mode;
-            if (mode === 'edit') {
-                decorate(nav);
+            if (toEdit) {
+                empty.offer(nav);
+                edit.turn('edit');
                 applyCategory(nav);
                 reveal(nav, requested);
             } else {
                 reveal(nav, null);
-                decorate(nav);
+                empty.leaveOut(nav);
+                edit.turn('try');
             }
         },
         phone(message) {
             onPhone = message;
             const nav = menu();
-            if (mode !== 'figures' && nav) {
+            if (!underFigures && nav) {
                 showOnPhone(nav, message);
             }
         },
         figures(message) {
-            mode = 'figures';
+            underFigures = true;
             figured.take(message);
             const nav = menu();
             if (nav) {
